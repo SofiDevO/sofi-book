@@ -1,11 +1,14 @@
 package com.sofi.book.feature.library
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -15,6 +18,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -22,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
@@ -32,18 +38,27 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.window.Dialog
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
@@ -58,6 +73,9 @@ import com.sofi.book.core.designsystem.ErrorState
 import com.sofi.book.core.designsystem.FormatBadge
 import com.sofi.book.core.designsystem.LoadingState
 import com.sofi.book.core.model.Book
+import com.sofi.book.core.model.Library
+import com.sofi.book.core.model.ReadingProgress
+import com.sofi.book.core.model.BookDetail
 
 const val LIBRARY_ROUTE = "library"
 const val BOOK_DETAIL_ROUTE = "book/{bookId}"
@@ -67,9 +85,13 @@ fun NavController.navigateToBook(bookId: Long) = navigate("book/$bookId")
 fun NavGraphBuilder.libraryGraph(
     navController: NavController,
     onRead: (bookId: Long, fileId: Long, format: String) -> Unit,
+    onExplore: () -> Unit = {},
 ) {
     composable(LIBRARY_ROUTE) {
-        LibraryScreen(onBookClick = navController::navigateToBook)
+        LibraryScreen(
+            onBookClick = navController::navigateToBook,
+            onExplore = onExplore,
+        )
     }
     composable(
         route = BOOK_DETAIL_ROUTE,
@@ -78,6 +100,7 @@ fun NavGraphBuilder.libraryGraph(
         BookDetailScreen(
             onBack = { navController.popBackStack() },
             onRead = onRead,
+            onBookClick = navController::navigateToBook,
         )
     }
 }
@@ -86,15 +109,20 @@ fun NavGraphBuilder.libraryGraph(
 @Composable
 fun LibraryScreen(
     onBookClick: (Long) -> Unit,
+    onExplore: () -> Unit = {},
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = { Text("Biblioteca") },
                 actions = {
+                    IconButton(onClick = onExplore) {
+                        Icon(Icons.Default.List, contentDescription = "Explorar")
+                    }
                     IconButton(onClick = viewModel::refresh, enabled = !state.refreshing) {
                         if (state.refreshing) {
                             CircularProgressIndicator(modifier = Modifier.size(20.dp))
@@ -118,6 +146,14 @@ fun LibraryScreen(
                 placeholder = { Text("Buscar título o autor") },
             )
 
+            LibraryFilterChips(
+                libraries = state.libraries,
+                selectedId = state.selectedLibraryId,
+                totalBooks = state.books.size,
+                countFor = state::countFor,
+                onSelect = viewModel::selectLibrary,
+            )
+
             when {
                 state.loading -> LoadingState()
                 state.books.isEmpty() && state.error != null -> ErrorState(
@@ -137,7 +173,9 @@ fun LibraryScreen(
                 )
                 else -> LazyVerticalGrid(
                     columns = GridCells.Adaptive(112.dp),
-                    contentPadding = PaddingValues(16.dp),
+                    // Hueco inferior para que el último libro pueda subir por
+                    // encima del menú flotante al hacer scroll.
+                    contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 108.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(18.dp),
                     modifier = Modifier.fillMaxSize(),
@@ -152,8 +190,38 @@ fun LibraryScreen(
 }
 
 @Composable
+private fun LibraryFilterChips(
+    libraries: List<Library>,
+    selectedId: Long?,
+    totalBooks: Int,
+    countFor: (Library) -> Int,
+    onSelect: (Long?) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        FilterChip(
+            selected = selectedId == null,
+            onClick = { onSelect(null) },
+            label = { Text("Todas · $totalBooks") },
+        )
+        libraries.forEach { library ->
+            FilterChip(
+                selected = selectedId == library.id,
+                onClick = { onSelect(library.id) },
+                label = { Text("${library.name} · ${countFor(library)}") },
+            )
+        }
+    }
+}
+
+@Composable
 private fun BookGridItem(book: Book, onClick: () -> Unit) {
-    Column {
+    Column(modifier = Modifier.clickable(onClick = onClick)) {
         BookCover(
             book = book,
             modifier = Modifier
@@ -199,12 +267,14 @@ private fun BookGridItem(book: Book, onClick: () -> Unit) {
 fun BookDetailScreen(
     onBack: () -> Unit,
     onRead: (bookId: Long, fileId: Long, format: String) -> Unit,
+    onBookClick: (Long) -> Unit,
     viewModel: BookDetailViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val detail = state.detail
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = { Text(detail?.book?.title ?: "Libro") },
@@ -230,12 +300,33 @@ fun BookDetailScreen(
                     .verticalScroll(rememberScrollState())
                     .padding(20.dp),
             ) {
+                var showCover by remember(detail.book.id) { mutableStateOf(false) }
+                if (showCover) {
+                    Dialog(onDismissRequest = { showCover = false }) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { showCover = false }
+                                .padding(8.dp),
+                        ) {
+                            BookCover(
+                                book = detail.book,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .aspectRatio(0.68f),
+                            )
+                        }
+                    }
+                }
+
                 Row {
                     BookCover(
                         book = detail.book,
                         modifier = Modifier
                             .width(124.dp)
-                            .height(186.dp),
+                            .height(186.dp)
+                            .clickable { showCover = true },
                     )
                     Spacer(Modifier.width(16.dp))
                     Column(modifier = Modifier.weight(1f)) {
@@ -265,13 +356,20 @@ fun BookDetailScreen(
                             Spacer(Modifier.width(8.dp))
                             if (detail.book.progressPercent > 0.0) {
                                 Text(
-                                    text = "Progreso ${(detail.book.progressPercent * 100).toInt()}%",
+                                    text = "Progreso ${(detail.book.progressPercent * 100).roundToInt()}%",
                                     style = MaterialTheme.typography.labelMedium,
                                 )
                             }
                         }
                     }
                 }
+
+                Spacer(Modifier.height(20.dp))
+
+                BookReadingStats(
+                    detail = detail,
+                    serverProgress = state.serverProgress,
+                )
 
                 Spacer(Modifier.height(20.dp))
 
@@ -293,13 +391,28 @@ fun BookDetailScreen(
                 }
 
                 detail.book.description?.takeIf { it.isNotBlank() }?.let { description ->
+                    var expanded by remember(detail.book.id) { mutableStateOf(false) }
+                    var canExpand by remember(description) { mutableStateOf(false) }
                     Text("Sinopsis", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(6.dp))
                     Text(
                         text = description,
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = if (expanded) Int.MAX_VALUE else 8,
+                        overflow = TextOverflow.Ellipsis,
+                        onTextLayout = { layout ->
+                            if (!expanded) canExpand = layout.hasVisualOverflow
+                        },
                     )
+                    if (canExpand || expanded) {
+                        TextButton(
+                            onClick = { expanded = !expanded },
+                            contentPadding = PaddingValues(0.dp),
+                        ) {
+                            Text(if (expanded) "Mostrar menos" else "Mostrar más")
+                        }
+                    }
                     Spacer(Modifier.height(20.dp))
                 }
 
@@ -349,7 +462,117 @@ fun BookDetailScreen(
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
+
+                if (state.similarBooks.isNotEmpty()) {
+                    Spacer(Modifier.height(28.dp))
+                    Text("Libros similares", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(10.dp))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(state.similarBooks, key = { it.id }) { similar ->
+                            Column(
+                                modifier = Modifier
+                                    .width(96.dp)
+                                    .clickable { onBookClick(similar.id) },
+                            ) {
+                                BookCover(
+                                    book = similar,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .aspectRatio(0.68f),
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = similar.title,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }
+}
+
+@Composable
+private fun BookReadingStats(
+    detail: BookDetail,
+    serverProgress: List<ReadingProgress>,
+) {
+    val book = detail.book
+    val latestServer = serverProgress
+        .maxByOrNull { it.updatedAt }
+        ?.takeIf { it.updatedAt > 0 }
+    val progress = (book.progressPercent * 100).roundToInt()
+    val page = book.pageNumber ?: latestServer?.pageNumber
+    val lastRead = book.lastReadAt ?: latestServer?.updatedAt?.let {
+        java.time.Instant.ofEpochMilli(it).toString()
+    }
+    val size = detail.files.sumOf { it.sizeBytes ?: 0L }.takeIf { it > 0 }
+        ?: book.sizeBytes
+
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outlineVariant,
+        ),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "Tu lectura",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = "$progress%",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            LinearProgressIndicator(
+                progress = { book.progressPercent.toFloat().coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(12.dp))
+            StatLine("Página", page?.toString() ?: "—")
+            StatLine("Última lectura", formatBookDate(lastRead) ?: "Sin empezar")
+            StatLine("Formato", "${book.format.name} · ${detail.files.size} archivo(s)")
+            StatLine("Tamaño", size?.let { "%.1f MB".format(it / 1024.0 / 1024.0) } ?: "—")
+            latestServer?.let { server ->
+                StatLine(
+                    "Progreso en servidor",
+                    "${(server.percentage * 100).roundToInt()}% · ${formatBookDate(server.updatedAt?.let { java.time.Instant.ofEpochMilli(it).toString() })}",
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatLine(label: String, value: String) {
+    Row(modifier = Modifier.padding(vertical = 2.dp)) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        Text(text = value, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+private fun formatBookDate(iso: String?): String? = iso?.let { raw ->
+    runCatching {
+        java.time.Instant.parse(raw)
+            .atZone(java.time.ZoneId.systemDefault())
+            .takeIf { it.year >= 2000 }
+            ?.format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy · HH:mm"))
+    }.getOrNull()
 }

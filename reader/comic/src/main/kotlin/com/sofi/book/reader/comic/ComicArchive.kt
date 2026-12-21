@@ -24,12 +24,40 @@ interface ComicArchive : Closeable {
 
 object ComicArchives {
 
-    fun open(file: File, format: MediaType): ComicArchive = when (format) {
+    /**
+     * BookOrbit clasifica el contenedor por extensión y no siempre acierta:
+     * hay CBR que en realidad son ZIP (p. ej. varios números de Spawn).
+     * Se decide por la cabecera del archivo y solo se confía en [format] si
+     * la firma no reconoce ningún contenedor.
+     */
+    fun open(file: File, format: MediaType): ComicArchive = when (detect(file) ?: format) {
         MediaType.CBZ -> ZipComicArchive(file)
         MediaType.CB7 -> SevenZComicArchive(file)
         MediaType.CBR -> RarComicArchive(file)
         else -> error("Formato de cómic no soportado: $format")
     }
+
+    private fun detect(file: File): MediaType? = runCatching {
+        file.inputStream().use { input ->
+            val header = ByteArray(8)
+            var read = 0
+            while (read < header.size) {
+                val count = input.read(header, read, header.size - read)
+                if (count < 0) break
+                read += count
+            }
+            when {
+                read >= 2 && header[0] == 0x50.toByte() && header[1] == 0x4B.toByte() -> MediaType.CBZ
+                read >= 7 && header[0] == 0x52.toByte() && header[1] == 0x61.toByte() &&
+                    header[2] == 0x72.toByte() && header[3] == 0x21.toByte() &&
+                    header[4] == 0x1A.toByte() && header[5] == 0x07.toByte() -> MediaType.CBR
+                read >= 6 && header[0] == 0x37.toByte() && header[1] == 0x7A.toByte() &&
+                    header[2] == 0xBC.toByte() && header[3] == 0xAF.toByte() &&
+                    header[4] == 0x27.toByte() && header[5] == 0x1C.toByte() -> MediaType.CB7
+                else -> null
+            }
+        }
+    }.getOrNull()
 }
 
 private val imageExtensions = setOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "avif")

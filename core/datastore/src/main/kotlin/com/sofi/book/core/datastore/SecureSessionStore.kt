@@ -80,6 +80,15 @@ class SecureSessionStore @Inject constructor(
         authenticated.value = true
     }
 
+    override fun saveRefreshTokenBlocking(refreshToken: String) {
+        prefs.edit().putString(KEY_REFRESH_TOKEN, refreshToken).apply()
+    }
+
+    override fun clearBlocking() {
+        prefs.edit().clear().apply()
+        authenticated.value = false
+    }
+
     private companion object {
         const val KEY_ACCESS_TOKEN = "access_token"
         const val KEY_REFRESH_TOKEN = "refresh_token"

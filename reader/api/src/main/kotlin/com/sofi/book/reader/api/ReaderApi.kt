@@ -20,6 +20,15 @@ data class ReaderRequest(
     val settings: ReaderSettings = ReaderSettings(),
 )
 
+/** Acciones del menú propio que aparece al seleccionar texto. */
+enum class SelectionAction { COPY, HIGHLIGHT }
+
+/** Texto seleccionado y posición exacta donde empieza. */
+data class ReaderSelection(
+    val text: String,
+    val locator: ReaderLocator,
+)
+
 /**
  * Sesión de lectura independiente del motor.
  *
@@ -31,6 +40,14 @@ interface ReaderSession {
     val toc: List<TocEntry>
     val locator: StateFlow<ReaderLocator>
     val ready: StateFlow<Boolean>
+
+    /**
+     * Menú de selección propio. Si es null el motor muestra el menú por
+     * defecto. Solo los motores que soportan selección de texto lo usan.
+     */
+    var onSelectionAction: ((SelectionAction, ReaderSelection) -> Unit)?
+        get() = null
+        set(_) {}
 
     suspend fun goTo(locator: ReaderLocator)
     suspend fun goForward(): Boolean

@@ -83,19 +83,20 @@ fun DownloadsScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = { TopAppBar(title = { Text("Descargas") }) },
     ) { padding ->
         if (state.books.isEmpty()) {
             EmptyState(
                 title = "Nada guardado",
                 message = "Descarga un libro desde su ficha para leerlo sin conexión.",
-                modifier = Modifier.padding(padding),
+                modifier = Modifier.padding(padding).padding(bottom = 88.dp),
                 icon = Icons.Default.CloudOff,
             )
         } else {
             LazyColumn(
                 modifier = Modifier.padding(padding).fillMaxSize(),
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 108.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 items(state.books, key = { it.id }) { book ->

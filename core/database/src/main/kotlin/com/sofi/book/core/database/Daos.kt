@@ -69,6 +69,9 @@ interface ProgressDao {
     @Query("SELECT * FROM reading_progress WHERE fileId = :fileId")
     suspend fun get(fileId: Long): ReadingProgressEntity?
 
+    @Query("SELECT * FROM reading_progress WHERE bookId = :bookId ORDER BY updatedAt DESC LIMIT 1")
+    suspend fun latestForBook(bookId: Long): ReadingProgressEntity?
+
     @Query("SELECT * FROM reading_progress WHERE pendingSync = 1")
     suspend fun pending(): List<ReadingProgressEntity>
 
@@ -137,4 +140,16 @@ interface UserStatsDao {
 
     @Upsert
     suspend fun upsert(stats: UserStatsEntity)
+}
+
+@Dao
+interface DashboardCacheDao {
+    @Query("SELECT * FROM dashboard_cache WHERE id = 1")
+    fun observe(): Flow<DashboardCacheEntity?>
+
+    @Query("SELECT * FROM dashboard_cache WHERE id = 1")
+    suspend fun get(): DashboardCacheEntity?
+
+    @Upsert
+    suspend fun upsert(cache: DashboardCacheEntity)
 }

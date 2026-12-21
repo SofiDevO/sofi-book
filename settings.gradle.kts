@@ -50,6 +50,8 @@ include(":reader:comic")
 
 // Features
 include(":feature:library")
+include(":feature:dashboard")
+include(":feature:explore")
 include(":feature:reader")
 include(":feature:downloads")
 include(":feature:settings")

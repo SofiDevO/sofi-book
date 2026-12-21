@@ -4,9 +4,13 @@ import com.sofi.book.core.common.DefaultDispatchersProvider
 import com.sofi.book.core.common.DispatchersProvider
 import com.sofi.book.core.domain.AuthRepository
 import com.sofi.book.core.domain.BookRepository
+import com.sofi.book.core.domain.ConnectivityRepository
+import com.sofi.book.core.domain.DashboardRepository
 import com.sofi.book.core.domain.DownloadRepository
+import com.sofi.book.core.domain.ExploreRepository
 import com.sofi.book.core.domain.LibraryRepository
 import com.sofi.book.core.domain.ProgressRepository
+import com.sofi.book.core.domain.ReadingMarksRepository
 import com.sofi.book.core.domain.SessionRepository
 import com.sofi.book.core.domain.StatsRepository
 import dagger.Binds
@@ -42,11 +46,27 @@ abstract class DataModule {
 
     @Binds
     @Singleton
+    abstract fun bindReadingMarksRepository(impl: ReadingMarksRepositoryImpl): ReadingMarksRepository
+
+    @Binds
+    @Singleton
     abstract fun bindSessionRepository(impl: SessionRepositoryImpl): SessionRepository
 
     @Binds
     @Singleton
     abstract fun bindStatsRepository(impl: StatsRepositoryImpl): StatsRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindDashboardRepository(impl: DashboardRepositoryImpl): DashboardRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindConnectivityRepository(impl: ConnectivityRepositoryImpl): ConnectivityRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindExploreRepository(impl: ExploreRepositoryImpl): ExploreRepository
 
     companion object {
         @Provides

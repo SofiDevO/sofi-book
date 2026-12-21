@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sofi.book.core.common.AppResult
 import com.sofi.book.core.common.userMessage
+import com.sofi.book.core.domain.CreateBookmarkUseCase
+import com.sofi.book.core.domain.CreateHighlightUseCase
 import com.sofi.book.core.domain.DownloadBookUseCase
 import com.sofi.book.core.domain.LocalBookFileUseCase
 import com.sofi.book.core.domain.ObserveProgressUseCase
@@ -23,6 +25,7 @@ import com.sofi.book.core.model.TocEntry
 import com.sofi.book.reader.api.ReaderEngine
 import com.sofi.book.reader.api.ReaderEngineRegistry
 import com.sofi.book.reader.api.ReaderRequest
+import com.sofi.book.reader.api.ReaderSelection
 import com.sofi.book.reader.api.ReaderSession
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Instant
@@ -39,6 +42,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -54,6 +58,12 @@ data class ReaderUiState(
     val toc: List<TocEntry> = emptyList(),
     val showSettings: Boolean = false,
     val showToc: Boolean = false,
+    /** Mantiene la pantalla encendida mientras se lee. */
+    val keepScreenOn: Boolean = false,
+    /** Barras del lector visibles (se alternan con un toque central). */
+    val chromeVisible: Boolean = true,
+    /** Brillo de ventana (-1 = el del sistema). */
+    val screenBrightness: Float = -1f,
 )
 
 @OptIn(FlowPreview::class)
@@ -63,13 +73,15 @@ class ReaderViewModel @Inject constructor(
     private val localFile: LocalBookFileUseCase,
     private val downloadBook: DownloadBookUseCase,
     observeSettings: ObserveReaderSettingsUseCase,
-    private val updateSettings: UpdateReaderSettingsUseCase,
+    private val persistSettings: UpdateReaderSettingsUseCase,
     observeProgress: ObserveProgressUseCase,
     private val saveProgress: SaveProgressUseCase,
     private val syncProgress: SyncProgressUseCase,
     private val recordSession: RecordSessionUseCase,
     private val syncSessions: SyncSessionsUseCase,
     private val registry: ReaderEngineRegistry,
+    private val createBookmark: CreateBookmarkUseCase,
+    private val createHighlight: CreateHighlightUseCase,
 ) : ViewModel() {
 
     private val bookId: Long = checkNotNull(savedStateHandle["bookId"])
@@ -86,8 +98,25 @@ class ReaderViewModel @Inject constructor(
     private var startProgress: Double = 0.0
     private var lastProgress: Double = 0.0
 
+    // Los sliders emiten en cada frame. El motor recibe el último valor en
+    // cuanto puede (en vivo, coalescido por la sesión) y DataStore se escribe
+    // con debounce para no castigar el disco.
+    private val pendingApply = MutableStateFlow<ReaderSettings?>(null)
+    private val pendingPersist = MutableStateFlow<ReaderSettings?>(null)
+
     init {
         viewModelScope.launch { open(observeSettings, observeProgress) }
+        viewModelScope.launch {
+            pendingApply
+                .filterNotNull()
+                .collect { settings -> _state.value.session?.applySettings(settings) }
+        }
+        viewModelScope.launch {
+            pendingPersist
+                .filterNotNull()
+                .debounce(400)
+                .collect { settings -> persistSettings(settings) }
+        }
     }
 
     private suspend fun open(
@@ -182,6 +211,18 @@ class ReaderViewModel @Inject constructor(
 
     fun showSettings(show: Boolean) = _state.update { it.copy(showSettings = show) }
 
+    fun toggleCaffeine() = _state.update { it.copy(keepScreenOn = !it.keepScreenOn) }
+
+    fun toggleChrome() = _state.update { it.copy(chromeVisible = !it.chromeVisible) }
+
+    fun setBrightness(value: Float) {
+        _state.update { it.copy(screenBrightness = value.coerceIn(0.05f, 1f)) }
+    }
+
+    fun setFontSize(size: Float) {
+        updateSettings(_state.value.settings.copy(fontSize = size.coerceIn(12f, 32f)))
+    }
+
     fun showToc(show: Boolean) = _state.update { it.copy(showToc = show) }
 
     fun goForward() {
@@ -205,12 +246,41 @@ class ReaderViewModel @Inject constructor(
         }
     }
 
-    fun updateSettings(settings: ReaderSettings) {
-        _state.update { it.copy(settings = settings) }
+    /** Guarda un marcador de la posición actual en BookOrbit. */
+    fun addBookmark(onResult: (Boolean) -> Unit) {
+        val locator = _state.value.session?.locator?.value ?: return onResult(false)
         viewModelScope.launch {
-            updateSettings(settings)
-            _state.value.session?.applySettings(settings)
+            val result = createBookmark(
+                bookId = bookId,
+                fileId = fileId,
+                locator = locator.toBookOrbitPosition(),
+                title = locator.title ?: "Página ${locator.position ?: 1}",
+            )
+            onResult(result is AppResult.Success)
         }
+    }
+
+    /** Guarda en BookOrbit el subrayado de la selección actual. */
+    fun saveHighlight(selection: ReaderSelection, onResult: (Boolean) -> Unit = {}) {
+        if (selection.text.isBlank()) return onResult(false)
+        viewModelScope.launch {
+            val result = createHighlight(
+                bookId = bookId,
+                fileId = fileId,
+                locator = selection.locator.toBookOrbitPosition(),
+                text = selection.text,
+                chapterTitle = selection.locator.title,
+            )
+            onResult(result is AppResult.Success)
+        }
+    }
+
+    fun updateSettings(settings: ReaderSettings) {
+        // En caliente: el panel ya aplica al mover el slider; aquí solo se
+        // guarda la intención y se coalesce antes de escribir en DataStore.
+        _state.update { it.copy(settings = settings) }
+        pendingApply.value = settings
+        pendingPersist.value = settings
     }
 
     fun close() {
@@ -251,4 +321,17 @@ class ReaderViewModel @Inject constructor(
         close()
         super.onCleared()
     }
+}
+
+/**
+ * Posición que se envía a BookOrbit en el campo `cfi`: el servidor la trata
+ * como texto opaco ligado al archivo, y aquí serializamos el locator de
+ * Readium para poder resolverla al reabrir el libro en esta app.
+ */
+private fun ReaderLocator.toBookOrbitPosition(): String = buildString {
+    append("readium:")
+    append(href.orEmpty())
+    append('#')
+    append(progression)
+    position?.let { append(":p").append(it) }
 }

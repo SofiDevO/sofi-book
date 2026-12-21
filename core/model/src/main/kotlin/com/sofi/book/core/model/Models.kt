@@ -46,7 +46,98 @@ data class Library(
     val id: Long,
     val name: String,
     val coverAspectRatio: String? = null,
+    val icon: String? = null,
+    val bookCount: Int? = null,
 )
+
+/** Totales de la barra lateral de Explorar (mismos campos que `/api/v1/browse-counts`). */
+data class BrowseCounts(
+    val authors: Int = 0,
+    val series: Int = 0,
+    val bookSeries: Int? = null,
+    val magazines: Int? = null,
+    val annotations: Int = 0,
+    val genres: Int? = null,
+) {
+    val bookSeriesCount: Int get() = bookSeries ?: (series - (magazines ?: 0)).coerceAtLeast(0)
+    val magazineCount: Int get() = magazines ?: 0
+    val genreCount: Int get() = genres ?: 0
+}
+
+data class AuthorSummary(
+    val id: Long,
+    val name: String,
+    val sortName: String? = null,
+    val imageUrl: String? = null,
+    val coverUrl: String? = null,
+    val bookCount: Int = 0,
+    val lastAddedAt: String? = null,
+)
+
+data class SeriesSummary(
+    val id: Long,
+    val name: String,
+    val bookCount: Int = 0,
+    val readCount: Int = 0,
+    val readingCount: Int = 0,
+    val authors: List<String> = emptyList(),
+    val coverUrls: List<String> = emptyList(),
+    val lastAddedAt: String? = null,
+    val libraryNames: List<String> = emptyList(),
+    val kind: String? = null,
+) {
+    val isPeriodical: Boolean get() = kind.equals("periodical", ignoreCase = true)
+}
+
+data class GenreSummary(
+    val id: Long,
+    val name: String,
+    val bookCount: Int = 0,
+    val readCount: Int = 0,
+    val readingCount: Int = 0,
+    val libraryCount: Int = 0,
+    val lastAddedAt: String? = null,
+    val coverUrls: List<String> = emptyList(),
+)
+
+data class JumpBucket(
+    val key: String,
+    val label: String,
+    val index: Int = 0,
+)
+
+data class Paged<T>(
+    val items: List<T>,
+    val total: Int = items.size,
+    val page: Int = 0,
+    val size: Int = items.size,
+)
+
+/** Consulta común para las pantallas de Explorar (autores, series, magazines y géneros). */
+data class BrowseQuery(
+    val q: String = "",
+    val page: Int = 0,
+    val size: Int = 50,
+    val sort: String = "name",
+    val order: String = "asc",
+    val libraryId: Long? = null,
+    val kind: String? = null,
+    val addedWithinDays: Int? = null,
+    val minBookCount: Int? = null,
+)
+
+/** Tipo de entrada de Explorar y clave usada por la navegación. */
+enum class ExploreKind(val routeKey: String) {
+    AUTHOR("author"),
+    SERIES("series"),
+    MAGAZINE("magazine"),
+    GENRE("genre");
+
+    companion object {
+        fun fromKey(key: String?): ExploreKind =
+            entries.firstOrNull { it.routeKey == key } ?: AUTHOR
+    }
+}
 
 data class User(
     val id: Long?,
@@ -75,6 +166,7 @@ data class Book(
     val progressPercent: Double = 0.0,
     val pageNumber: Int? = null,
     val lastReadAt: String? = null,
+    val addedAt: String? = null,
     val downloaded: Boolean = false,
 ) {
     val readable: Boolean get() = fileId != null && format.isReadable
@@ -134,7 +226,64 @@ data class ReaderLocator(
     val pageIndex: Int? = null,
 )
 
-enum class ReaderTheme { LIGHT, DARK, SEPIA }
+/**
+ * Temas del lector. Los colores van en ARGB para que `core:model` siga
+ * siendo JVM puro; `core:designsystem` los convierte a Color y `reader:epub`
+ * a las preferencias de Readium.
+ */
+enum class ReaderTheme(
+    val label: String,
+    val dark: Boolean,
+    val background: Int,
+    val foreground: Int,
+    val accent: Int,
+) {
+    LIGHT("Claro", false, 0xFFF7F6FB.toInt(), 0xFF1A1B29.toInt(), 0xFF4F58D6.toInt()),
+    DARK("Oscuro", true, 0xFF090C17.toInt(), 0xFFE9ECF8.toInt(), 0xFF8E97FF.toInt()),
+    SEPIA("Sepia", false, 0xFFF4ECD8.toInt(), 0xFF4A3728.toInt(), 0xFF8B5E34.toInt()),
+    OBSIDIAN("Obsidian", true, 0xFF0E0E10.toInt(), 0xFFD6D6D6.toInt(), 0xFFA78BFA.toInt()),
+    CATPPUCCIN("Catppuccin", true, 0xFF1E1E2E.toInt(), 0xFFCDD6F4.toInt(), 0xFFCBA6F7.toInt()),
+    NORD("Nord", true, 0xFF2E3440.toInt(), 0xFFD8DEE9.toInt(), 0xFF88C0D0.toInt()),
+    GRUVBOX("Gruvbox", true, 0xFF282828.toInt(), 0xFFEBDBB2.toInt(), 0xFFD79921.toInt()),
+    DRACULA("Dracula", true, 0xFF282A36.toInt(), 0xFFF8F8F2.toInt(), 0xFFBD93F9.toInt()),
+    ROSE_PINE("Rosé Pine", true, 0xFF191724.toInt(), 0xFFE0DEF4.toInt(), 0xFFC4A7E7.toInt()),
+}
+
+/** Preferencia de tema de la app (no del lector). */
+enum class ThemeMode { SYSTEM, LIGHT, DARK, AUTO }
+
+/**
+ * Color de fondo elegido por el usuario para la UI de la app (no del lector).
+ * `light`/`dark` son ARGB con `0` = sin anular (usar el tema base).
+ */
+enum class AppBackground(val label: String, val light: Int, val dark: Int) {
+    DEFAULT("Predeterminado", 0, 0),
+    MIDNIGHT("Noche", 0xFFF8F6FD.toInt(), 0xFF0B0620.toInt()),
+    GRAPHITE("Grafito", 0xFFF3F3F4.toInt(), 0xFF101012.toInt()),
+    FOREST("Bosque", 0xFFF0F5F1.toInt(), 0xFF0A140F.toInt()),
+    PLUM("Ciruela", 0xFFF7F1F6.toInt(), 0xFF150A13.toInt()),
+    SAND("Arena", 0xFFF6F1E8.toInt(), 0xFF16110A.toInt()),
+}
+
+/** Color de acento de la app. Mismo convenio que [AppBackground]. */
+enum class AppAccent(val label: String, val light: Int, val dark: Int) {
+    DEFAULT("Predeterminado", 0, 0),
+    PERIWINKLE("Lavanda", 0xFF6D28D9.toInt(), 0xFFB69CFF.toInt()),
+    NEON("Cian neón", 0xFF0E7490.toInt(), 0xFF3FE3F2.toInt()),
+    MINT("Menta", 0xFF0F766E.toInt(), 0xFF5EEAD4.toInt()),
+    ROSE("Rosa", 0xFFBE185D.toInt(), 0xFFF9A8D4.toInt()),
+    AMBER("Ámbar", 0xFFB45309.toInt(), 0xFFFCD34D.toInt()),
+    SKY("Cielo", 0xFF0369A1.toInt(), 0xFF7DD3FC.toInt()),
+}
+
+data class AppAppearance(
+    val background: AppBackground = AppBackground.DEFAULT,
+    val accent: AppAccent = AppAccent.DEFAULT,
+    /** Hora (0–23) a la que empieza el modo oscuro automático. */
+    val autoDarkStartHour: Int = 19,
+    /** Hora (0–23) a la que vuelve el modo claro automático. */
+    val autoLightStartHour: Int = 7,
+)
 
 data class ReaderSettings(
     val theme: ReaderTheme = ReaderTheme.LIGHT,
@@ -142,6 +291,7 @@ data class ReaderSettings(
     val lineHeight: Float = 1.5f,
     val margins: Float = 1.0f,
     val fontFamily: String? = null,
+    val pageTurnAnimation: Boolean = true,
 )
 
 data class TocEntry(
@@ -193,4 +343,140 @@ data class UserStats(
 data class BookSource(
     val file: File,
     val format: MediaType,
+)
+
+// ── Dashboard (Inicio) ──────────────────────────────────────────────────────
+
+data class DashboardShelf(
+    val id: String,
+    val type: String,
+    val title: String,
+    val books: List<Book> = emptyList(),
+)
+
+data class ReadingGoalSummary(
+    val goalBooks: Int? = null,
+    val completedBooks: Int = 0,
+    val year: Int = 0,
+)
+
+data class ReadingStreakSummary(
+    val currentStreak: Int = 0,
+    val longestStreak: Int = 0,
+    val lastSevenDays: List<Boolean> = emptyList(),
+    val dailyMinutes: List<Int> = emptyList(),
+    val startDate: String? = null,
+)
+
+data class LibraryOverviewSummary(
+    val totalBooks: Int = 0,
+    val totalAuthors: Int = 0,
+    val totalSeries: Int = 0,
+    val totalStorageBytes: Long = 0L,
+    val booksAddedThisYear: Int = 0,
+)
+
+data class MonthlyChallengeSummary(
+    val challengeType: String? = null,
+    val title: String = "",
+    val description: String = "",
+    val progress: Int = 0,
+    val target: Int = 0,
+    val completed: Boolean = false,
+    val month: Int = 0,
+    val year: Int = 0,
+)
+
+data class YearProjectionSummary(
+    val projectedBooks: Int = 0,
+    val projectedPages: Int = 0,
+    val projectedHours: Int = 0,
+    val booksCompletedYtd: Int = 0,
+    val daysRemaining: Int = 0,
+    val trend: String? = null,
+)
+
+data class ReadingDnaSummary(
+    val archetype: String = "",
+    val lengthLabel: String = "",
+    val varietyLabel: String = "",
+    val rhythmLabel: String = "",
+    val timeLabel: String = "",
+    val speedLabel: String = "",
+    val lengthScore: Int = 0,
+    val varietyScore: Int = 0,
+    val rhythmScore: Int = 0,
+    val timeScore: Int = 0,
+    val speedScore: Int = 0,
+    val booksAnalyzed: Int = 0,
+)
+
+data class ReadingRhythmDay(
+    val date: String = "",
+    val readingSeconds: Long = 0L,
+)
+
+data class ReadingRhythmSummary(
+    val days: List<ReadingRhythmDay> = emptyList(),
+    val consistencyPercent: Int = 0,
+    val avgSecondsPerDay: Long = 0L,
+    val activeDays: Int = 0,
+    val totalDays: Int = 0,
+)
+
+data class DiversitySummary(
+    val score: Int = 0,
+    val label: String = "",
+    val genreScore: Int = 0,
+    val authorScore: Int = 0,
+    val eraScore: Int = 0,
+    val languageScore: Int = 0,
+    val booksAnalyzed: Int = 0,
+)
+
+data class HighlightSummary(
+    val text: String = "",
+    val note: String? = null,
+    val bookTitle: String? = null,
+    val bookId: Long = 0L,
+    val hasCover: Boolean = false,
+    val chapterTitle: String? = null,
+)
+
+data class NeglectedGemSummary(
+    val bookId: Long,
+    val title: String? = null,
+    val rating: Double = 0.0,
+    val waitingDays: Int = 0,
+    val genre: String? = null,
+)
+
+data class LongWaitSummary(
+    val bookId: Long,
+    val title: String? = null,
+    val coverUrl: String? = null,
+    val waitingDays: Int = 0,
+    val pageCount: Int? = null,
+    val genre: String? = null,
+    val fileId: Long? = null,
+    val format: MediaType = MediaType.UNKNOWN,
+)
+
+data class DashboardData(
+    val shelves: List<DashboardShelf> = emptyList(),
+    val browseCounts: BrowseCounts? = null,
+    val libraries: List<Library> = emptyList(),
+    val currentlyReading: List<Book> = emptyList(),
+    val readingGoal: ReadingGoalSummary? = null,
+    val streak: ReadingStreakSummary? = null,
+    val libraryOverview: LibraryOverviewSummary? = null,
+    val monthlyChallenge: MonthlyChallengeSummary? = null,
+    val yearProjection: YearProjectionSummary? = null,
+    val readingDna: ReadingDnaSummary? = null,
+    val readingRhythm: ReadingRhythmSummary? = null,
+    val diversity: DiversitySummary? = null,
+    val highlight: HighlightSummary? = null,
+    val neglectedGems: List<NeglectedGemSummary> = emptyList(),
+    val longWait: LongWaitSummary? = null,
+    val fromLocalCache: Boolean = false,
 )

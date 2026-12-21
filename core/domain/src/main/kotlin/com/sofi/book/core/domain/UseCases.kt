@@ -1,14 +1,24 @@
 package com.sofi.book.core.domain
 
 import com.sofi.book.core.common.AppResult
+import com.sofi.book.core.model.AppAppearance
 import com.sofi.book.core.model.Achievement
+import com.sofi.book.core.model.AuthorSummary
 import com.sofi.book.core.model.Book
 import com.sofi.book.core.model.BookDetail
+import com.sofi.book.core.model.BrowseCounts
+import com.sofi.book.core.model.BrowseQuery
+import com.sofi.book.core.model.DashboardData
+import com.sofi.book.core.model.ExploreKind
+import com.sofi.book.core.model.GenreSummary
 import com.sofi.book.core.model.Library
 import com.sofi.book.core.model.MediaType
+import com.sofi.book.core.model.Paged
 import com.sofi.book.core.model.ReaderSettings
 import com.sofi.book.core.model.ReadingProgress
 import com.sofi.book.core.model.ReadingSession
+import com.sofi.book.core.model.SeriesSummary
+import com.sofi.book.core.model.ThemeMode
 import com.sofi.book.core.model.User
 import com.sofi.book.core.model.UserStats
 import java.io.File
@@ -43,6 +53,11 @@ class RefreshLibraryUseCase @Inject constructor(private val repository: LibraryR
 
 class GetBookUseCase @Inject constructor(private val repository: BookRepository) {
     suspend operator fun invoke(bookId: Long): AppResult<BookDetail> = repository.getBook(bookId)
+}
+
+class GetSimilarBooksUseCase @Inject constructor(private val repository: BookRepository) {
+    suspend operator fun invoke(book: Book): AppResult<List<Book>> =
+        repository.similarBooks(book)
 }
 
 class ObserveDownloadsUseCase @Inject constructor(private val repository: DownloadRepository) {
@@ -99,6 +114,61 @@ class RefreshStatsUseCase @Inject constructor(private val repository: StatsRepos
     suspend operator fun invoke(): AppResult<Unit> = repository.refresh()
 }
 
+class LoadDashboardUseCase @Inject constructor(private val repository: DashboardRepository) {
+    suspend operator fun invoke(): AppResult<DashboardData> = repository.load()
+}
+
+class ObserveDashboardCacheUseCase @Inject constructor(private val repository: DashboardRepository) {
+    operator fun invoke(): Flow<DashboardData?> = repository.observeCached()
+}
+
+class ObserveConnectivityUseCase @Inject constructor(private val repository: ConnectivityRepository) {
+    operator fun invoke(): Flow<Boolean> = repository.observeOnline()
+}
+
+class LoadBrowseCountsUseCase @Inject constructor(private val repository: ExploreRepository) {
+    suspend operator fun invoke(): AppResult<BrowseCounts> = repository.counts()
+}
+
+class LoadAuthorsUseCase @Inject constructor(private val repository: ExploreRepository) {
+    suspend operator fun invoke(query: BrowseQuery): AppResult<Paged<AuthorSummary>> =
+        repository.authors(query)
+}
+
+class LoadSeriesUseCase @Inject constructor(private val repository: ExploreRepository) {
+    suspend operator fun invoke(query: BrowseQuery): AppResult<Paged<SeriesSummary>> =
+        repository.series(query)
+}
+
+class LoadGenresUseCase @Inject constructor(private val repository: ExploreRepository) {
+    suspend operator fun invoke(query: BrowseQuery): AppResult<Paged<GenreSummary>> =
+        repository.genres(query)
+}
+
+class LoadExploreBooksUseCase @Inject constructor(private val repository: ExploreRepository) {
+    suspend operator fun invoke(kind: ExploreKind, id: Long): AppResult<Paged<Book>> =
+        repository.books(kind, id)
+}
+
+class CreateBookmarkUseCase @Inject constructor(private val repository: ReadingMarksRepository) {
+    suspend operator fun invoke(
+        bookId: Long,
+        fileId: Long,
+        locator: String,
+        title: String,
+    ): AppResult<Unit> = repository.createBookmark(bookId, fileId, locator, title)
+}
+
+class CreateHighlightUseCase @Inject constructor(private val repository: ReadingMarksRepository) {
+    suspend operator fun invoke(
+        bookId: Long,
+        fileId: Long,
+        locator: String,
+        text: String,
+        chapterTitle: String?,
+    ): AppResult<Unit> = repository.createHighlight(bookId, fileId, locator, text, chapterTitle)
+}
+
 class ObserveReaderSettingsUseCase @Inject constructor(private val repository: PreferencesRepository) {
     operator fun invoke(): Flow<ReaderSettings> = repository.observeReaderSettings()
 }
@@ -113,4 +183,20 @@ class ObserveServerUrlUseCase @Inject constructor(private val repository: Prefer
 
 class SetServerUrlUseCase @Inject constructor(private val repository: PreferencesRepository) {
     suspend operator fun invoke(url: String) = repository.setServerUrl(url)
+}
+
+class ObserveThemeModeUseCase @Inject constructor(private val repository: PreferencesRepository) {
+    operator fun invoke(): Flow<ThemeMode> = repository.observeThemeMode()
+}
+
+class SetThemeModeUseCase @Inject constructor(private val repository: PreferencesRepository) {
+    suspend operator fun invoke(mode: ThemeMode) = repository.setThemeMode(mode)
+}
+
+class ObserveAppearanceUseCase @Inject constructor(private val repository: PreferencesRepository) {
+    operator fun invoke(): Flow<AppAppearance> = repository.observeAppearance()
+}
+
+class SetAppearanceUseCase @Inject constructor(private val repository: PreferencesRepository) {
+    suspend operator fun invoke(appearance: AppAppearance) = repository.setAppearance(appearance)
 }

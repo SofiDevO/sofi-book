@@ -20,6 +20,12 @@ interface SessionStore {
 
     /** Usado por [TokenAuthenticator] desde un hilo de OkHttp. */
     fun saveAccessTokenBlocking(accessToken: String)
+
+    /** Guarda el refresh token rotado que devuelve el servidor. */
+    fun saveRefreshTokenBlocking(refreshToken: String)
+
+    /** Cierra la sesión desde un hilo de OkHttp (token caducado sin refresh). */
+    fun clearBlocking()
 }
 
 fun String.normalizeServerUrl(): String {

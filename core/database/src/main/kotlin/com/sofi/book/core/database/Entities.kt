@@ -9,6 +9,8 @@ data class LibraryEntity(
     @PrimaryKey val id: Long,
     val name: String,
     val coverAspectRatio: String? = null,
+    val icon: String? = null,
+    val bookCount: Int? = null,
 )
 
 @Entity(
@@ -101,4 +103,15 @@ data class UserStatsEntity(
     val completedBooks: Int = 0,
     val meanProgressPercent: Double = 0.0,
     val readingSeconds: Long = 0L,
+)
+
+/**
+ * Última respuesta del dashboard serializada, para poder pintar Inicio sin
+ * conexión. Se guarda una sola fila (`id = 1`).
+ */
+@Entity(tableName = "dashboard_cache")
+data class DashboardCacheEntity(
+    @PrimaryKey val id: Int = 1,
+    val payload: String,
+    val updatedAt: Long,
 )

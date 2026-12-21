@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fondo de arranque: cubre los primeros segundos (antes de la splash de
+     Compose) con la identidad de la app en vez de una pantalla negra. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:endColor="#0B0620"
+                android:startColor="#2A0A55"
+                android:type="linear" />
+        </shape>
+    </item>
+    <item
+        android:width="132dp"
+        android:height="132dp"
+        android:gravity="center">
+        <bitmap
+            android:gravity="fill"
+            android:src="@drawable/sofi_logo" />
+    </item>
+</layer-list>

@@ -37,6 +37,7 @@ import org.readium.adapter.pdfium.navigator.PdfiumSettings
 import org.readium.r2.navigator.OverflowableNavigator
 import org.readium.r2.navigator.pdf.PdfNavigatorFactory
 import org.readium.r2.navigator.pdf.PdfNavigatorFragment
+import org.readium.r2.navigator.preferences.Axis
 import org.readium.r2.navigator.preferences.Fit
 import org.readium.r2.shared.ExperimentalReadiumApi
 import org.readium.r2.shared.publication.Link
@@ -128,7 +129,12 @@ class PdfReaderSession(
 
     val fragmentFactory = factory.createFragmentFactory(
         initialLocator = initialLocator,
-        initialPreferences = PdfiumPreferences(fit = Fit.WIDTH),
+        // Página a página en horizontal (no scroll vertical continuo),
+        // mostrando la página completa.
+        initialPreferences = PdfiumPreferences(
+            fit = Fit.CONTAIN,
+            scrollAxis = Axis.HORIZONTAL,
+        ),
         listener = null,
     )
 

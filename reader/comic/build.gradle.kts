@@ -42,6 +42,7 @@ dependencies {
     implementation(libs.compose.foundation)
     implementation(libs.compose.material3)
     implementation(libs.coil.compose)
+    implementation(libs.subsampling.scale.image.view)
 
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.hilt.android)

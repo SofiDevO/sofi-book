@@ -22,6 +22,7 @@ object NetworkModule {
         isLenient = true
         explicitNulls = false
         coerceInputValues = true
+        encodeDefaults = true
     }
 
     @Provides

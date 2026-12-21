@@ -6,9 +6,17 @@ import com.sofi.book.core.common.AppResult
 import com.sofi.book.core.common.userMessage
 import com.sofi.book.core.domain.LoginUseCase
 import com.sofi.book.core.domain.LogoutUseCase
+import com.sofi.book.core.domain.ObserveAppearanceUseCase
 import com.sofi.book.core.domain.ObserveServerUrlUseCase
 import com.sofi.book.core.domain.ObserveSessionUseCase
+import com.sofi.book.core.domain.ObserveThemeModeUseCase
+import com.sofi.book.core.domain.SetAppearanceUseCase
 import com.sofi.book.core.domain.SetServerUrlUseCase
+import com.sofi.book.core.domain.SetThemeModeUseCase
+import com.sofi.book.core.model.AppAccent
+import com.sofi.book.core.model.AppAppearance
+import com.sofi.book.core.model.AppBackground
+import com.sofi.book.core.model.ThemeMode
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,6 +30,7 @@ data class LoginUiState(
     val serverUrl: String = "",
     val username: String = "",
     val password: String = "",
+    val passwordVisible: Boolean = false,
     val loading: Boolean = false,
     val error: String? = null,
     val authenticated: Boolean = false,
@@ -55,6 +64,8 @@ class LoginViewModel @Inject constructor(
 
     fun onPasswordChange(value: String) = _state.update { it.copy(password = value) }
 
+    fun togglePasswordVisibility() = _state.update { it.copy(passwordVisible = !it.passwordVisible) }
+
     fun submit() {
         val current = _state.value
         if (current.username.isBlank() || current.password.isBlank()) {
@@ -77,12 +88,18 @@ data class SettingsUiState(
     val serverUrl: String = "",
     val savingServer: Boolean = false,
     val message: String? = null,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val appearance: AppAppearance = AppAppearance(),
 )
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     observeServerUrl: ObserveServerUrlUseCase,
     private val setServerUrl: SetServerUrlUseCase,
+    observeThemeMode: ObserveThemeModeUseCase,
+    private val setThemeMode: SetThemeModeUseCase,
+    observeAppearance: ObserveAppearanceUseCase,
+    private val setAppearance: SetAppearanceUseCase,
     private val logout: LogoutUseCase,
 ) : ViewModel() {
 
@@ -92,6 +109,42 @@ class SettingsViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             observeServerUrl().collect { url -> _state.update { it.copy(serverUrl = url) } }
+        }
+        viewModelScope.launch {
+            observeThemeMode().collect { mode -> _state.update { it.copy(themeMode = mode) } }
+        }
+        viewModelScope.launch {
+            observeAppearance().collect { appearance ->
+                _state.update { it.copy(appearance = appearance) }
+            }
+        }
+    }
+
+    fun onThemeModeChange(mode: ThemeMode) {
+        viewModelScope.launch { setThemeMode(mode) }
+    }
+
+    fun onBackgroundChange(background: AppBackground) {
+        viewModelScope.launch {
+            setAppearance(_state.value.appearance.copy(background = background))
+        }
+    }
+
+    fun onAccentChange(accent: AppAccent) {
+        viewModelScope.launch {
+            setAppearance(_state.value.appearance.copy(accent = accent))
+        }
+    }
+
+    fun onAutoDarkStartChange(hour: Int) {
+        viewModelScope.launch {
+            setAppearance(_state.value.appearance.copy(autoDarkStartHour = hour.coerceIn(0, 23)))
+        }
+    }
+
+    fun onAutoLightStartChange(hour: Int) {
+        viewModelScope.launch {
+            setAppearance(_state.value.appearance.copy(autoLightStartHour = hour.coerceIn(0, 23)))
         }
     }
 
