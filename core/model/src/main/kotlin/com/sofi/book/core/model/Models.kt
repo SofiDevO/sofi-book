@@ -232,48 +232,53 @@ data class ReaderLocator(
  * a las preferencias de Readium.
  */
 enum class ReaderTheme(
-    val label: String,
     val dark: Boolean,
     val background: Int,
     val foreground: Int,
     val accent: Int,
 ) {
-    LIGHT("Claro", false, 0xFFF7F6FB.toInt(), 0xFF1A1B29.toInt(), 0xFF4F58D6.toInt()),
-    DARK("Oscuro", true, 0xFF090C17.toInt(), 0xFFE9ECF8.toInt(), 0xFF8E97FF.toInt()),
-    SEPIA("Sepia", false, 0xFFF4ECD8.toInt(), 0xFF4A3728.toInt(), 0xFF8B5E34.toInt()),
-    OBSIDIAN("Obsidian", true, 0xFF0E0E10.toInt(), 0xFFD6D6D6.toInt(), 0xFFA78BFA.toInt()),
-    CATPPUCCIN("Catppuccin", true, 0xFF1E1E2E.toInt(), 0xFFCDD6F4.toInt(), 0xFFCBA6F7.toInt()),
-    NORD("Nord", true, 0xFF2E3440.toInt(), 0xFFD8DEE9.toInt(), 0xFF88C0D0.toInt()),
-    GRUVBOX("Gruvbox", true, 0xFF282828.toInt(), 0xFFEBDBB2.toInt(), 0xFFD79921.toInt()),
-    DRACULA("Dracula", true, 0xFF282A36.toInt(), 0xFFF8F8F2.toInt(), 0xFFBD93F9.toInt()),
-    ROSE_PINE("Rosé Pine", true, 0xFF191724.toInt(), 0xFFE0DEF4.toInt(), 0xFFC4A7E7.toInt()),
+    LIGHT(false, 0xFFF7F6FB.toInt(), 0xFF1A1B29.toInt(), 0xFF4F58D6.toInt()),
+    DARK(true, 0xFF090C17.toInt(), 0xFFE9ECF8.toInt(), 0xFF8E97FF.toInt()),
+    SEPIA(false, 0xFFF4ECD8.toInt(), 0xFF4A3728.toInt(), 0xFF8B5E34.toInt()),
+    OBSIDIAN(true, 0xFF0E0E10.toInt(), 0xFFD6D6D6.toInt(), 0xFFA78BFA.toInt()),
+    CATPPUCCIN(true, 0xFF1E1E2E.toInt(), 0xFFCDD6F4.toInt(), 0xFFCBA6F7.toInt()),
+    NORD(true, 0xFF2E3440.toInt(), 0xFFD8DEE9.toInt(), 0xFF88C0D0.toInt()),
+    GRUVBOX(true, 0xFF282828.toInt(), 0xFFEBDBB2.toInt(), 0xFFD79921.toInt()),
+    DRACULA(true, 0xFF282A36.toInt(), 0xFFF8F8F2.toInt(), 0xFFBD93F9.toInt()),
+    ROSE_PINE(true, 0xFF191724.toInt(), 0xFFE0DEF4.toInt(), 0xFFC4A7E7.toInt()),
 }
 
 /** Preferencia de tema de la app (no del lector). */
 enum class ThemeMode { SYSTEM, LIGHT, DARK, AUTO }
 
 /**
+ * Idioma de la interfaz. [SYSTEM] sigue el idioma del dispositivo; el resto
+ * fija el locale de la app (y la cabecera Accept-Language hacia BookOrbit).
+ */
+enum class AppLanguage { SYSTEM, SPANISH, ENGLISH }
+
+/**
  * Color de fondo elegido por el usuario para la UI de la app (no del lector).
  * `light`/`dark` son ARGB con `0` = sin anular (usar el tema base).
  */
-enum class AppBackground(val label: String, val light: Int, val dark: Int) {
-    DEFAULT("Predeterminado", 0, 0),
-    MIDNIGHT("Noche", 0xFFF8F6FD.toInt(), 0xFF0B0620.toInt()),
-    GRAPHITE("Grafito", 0xFFF3F3F4.toInt(), 0xFF101012.toInt()),
-    FOREST("Bosque", 0xFFF0F5F1.toInt(), 0xFF0A140F.toInt()),
-    PLUM("Ciruela", 0xFFF7F1F6.toInt(), 0xFF150A13.toInt()),
-    SAND("Arena", 0xFFF6F1E8.toInt(), 0xFF16110A.toInt()),
+enum class AppBackground(val light: Int, val dark: Int) {
+    DEFAULT(0, 0),
+    MIDNIGHT(0xFFF8F6FD.toInt(), 0xFF0B0620.toInt()),
+    GRAPHITE(0xFFF3F3F4.toInt(), 0xFF101012.toInt()),
+    FOREST(0xFFF0F5F1.toInt(), 0xFF0A140F.toInt()),
+    PLUM(0xFFF7F1F6.toInt(), 0xFF150A13.toInt()),
+    SAND(0xFFF6F1E8.toInt(), 0xFF16110A.toInt()),
 }
 
 /** Color de acento de la app. Mismo convenio que [AppBackground]. */
-enum class AppAccent(val label: String, val light: Int, val dark: Int) {
-    DEFAULT("Predeterminado", 0, 0),
-    PERIWINKLE("Lavanda", 0xFF6D28D9.toInt(), 0xFFB69CFF.toInt()),
-    NEON("Cian neón", 0xFF0E7490.toInt(), 0xFF3FE3F2.toInt()),
-    MINT("Menta", 0xFF0F766E.toInt(), 0xFF5EEAD4.toInt()),
-    ROSE("Rosa", 0xFFBE185D.toInt(), 0xFFF9A8D4.toInt()),
-    AMBER("Ámbar", 0xFFB45309.toInt(), 0xFFFCD34D.toInt()),
-    SKY("Cielo", 0xFF0369A1.toInt(), 0xFF7DD3FC.toInt()),
+enum class AppAccent(val light: Int, val dark: Int) {
+    DEFAULT(0, 0),
+    PERIWINKLE(0xFF6D28D9.toInt(), 0xFFB69CFF.toInt()),
+    NEON(0xFF0E7490.toInt(), 0xFF3FE3F2.toInt()),
+    MINT(0xFF0F766E.toInt(), 0xFF5EEAD4.toInt()),
+    ROSE(0xFFBE185D.toInt(), 0xFFF9A8D4.toInt()),
+    AMBER(0xFFB45309.toInt(), 0xFFFCD34D.toInt()),
+    SKY(0xFF0369A1.toInt(), 0xFF7DD3FC.toInt()),
 }
 
 data class AppAppearance(
@@ -350,7 +355,6 @@ data class BookSource(
 data class DashboardShelf(
     val id: String,
     val type: String,
-    val title: String,
     val books: List<Book> = emptyList(),
 )
 

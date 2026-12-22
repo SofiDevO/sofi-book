@@ -1,5 +1,6 @@
 package com.sofi.book.core.network
 
+import com.sofi.book.core.common.AppMessages
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -305,7 +306,8 @@ object StringListSerializer : KSerializer<List<String>> {
 
 internal fun String?.asLongOrNull(): Long? = this?.toLongOrNull()
 
-internal fun SerializationException.describe(): String = message ?: "Respuesta ilegible del servidor"
+internal fun SerializationException.describe(): String =
+    message ?: AppMessages.text("Respuesta ilegible del servidor", "Unreadable server response")
 
 
 // ── Explorar (autores, series, revistas, géneros) y bibliotecas ─────────────

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="common_book_cover_description">Portada de %1$s</string>
+    <string name="common_error_title">Algo se torció</string>
+    <string name="common_retry">Reintentar</string>
+</resources>

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sofi.book.core.common.AppResult
 import com.sofi.book.core.common.userMessage
+import com.sofi.book.core.domain.GetCurrentUserUseCase
 import com.sofi.book.core.domain.LoadDashboardUseCase
 import com.sofi.book.core.domain.ObserveConnectivityUseCase
 import com.sofi.book.core.domain.ObserveDashboardCacheUseCase
@@ -20,6 +21,7 @@ data class DashboardUiState(
     val loading: Boolean = true,
     val refreshing: Boolean = false,
     val data: DashboardData? = null,
+    val userName: String? = null,
     val error: String? = null,
 ) {
     val offline: Boolean get() = data?.fromLocalCache == true
@@ -28,6 +30,7 @@ data class DashboardUiState(
 @HiltViewModel
 class DashboardViewModel @Inject constructor(
     private val loadDashboard: LoadDashboardUseCase,
+    private val getCurrentUser: GetCurrentUserUseCase,
     observeDashboardCache: ObserveDashboardCacheUseCase,
     observeConnectivity: ObserveConnectivityUseCase,
 ) : ViewModel() {
@@ -44,6 +47,15 @@ class DashboardViewModel @Inject constructor(
                 }
             }
         }
+        // Nombre para el saludo de Inicio; si falla, se saluda sin nombre.
+        viewModelScope.launch {
+            when (val result = getCurrentUser()) {
+                is AppResult.Success -> _state.update {
+                    it.copy(userName = result.value.displayName ?: result.value.username)
+                }
+                is AppResult.Failure -> Unit
+            }
+        }
         // Al recuperar conexión, si estábamos con caché o error, recarga solo.
         viewModelScope.launch {
             observeConnectivity().collect { online ->
@@ -53,7 +65,6 @@ class DashboardViewModel @Inject constructor(
                 }
             }
         }
-        refresh()
     }
 
     fun refresh() {

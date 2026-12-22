@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import com.sofi.book.core.common.AppMessages
 import com.sofi.book.core.common.AppError
 import com.sofi.book.core.common.AppResult
 import com.sofi.book.core.common.DispatchersProvider
@@ -131,11 +132,15 @@ class AuthRepositoryImpl @Inject constructor(
     ): AppResult<User> = withContext(dispatchers.io) {
         safeCall {
             val normalizedUrl = serverUrl.normalizeServerUrl()
-            require(normalizedUrl.isNotEmpty()) { "Introduce la URL del servidor" }
+            require(normalizedUrl.isNotEmpty()) {
+                AppMessages.text("Introduce la URL del servidor", "Enter the server URL")
+            }
             sessionStore.saveServerUrl(normalizedUrl)
             val response = apiProvider.api().login(LoginRequest(username, password))
             val token = response.accessToken
-                ?: throw IllegalStateException("El servidor no devolvió un token")
+                ?: throw IllegalStateException(
+                    AppMessages.text("El servidor no devolvió un token", "The server returned no token"),
+                )
             sessionStore.saveSession(token, response.refreshToken)
             response.user?.toDomain() ?: User(id = null, username = username)
         }
@@ -143,6 +148,10 @@ class AuthRepositoryImpl @Inject constructor(
 
     override suspend fun logout() = withContext(dispatchers.io) {
         sessionStore.clear()
+    }
+
+    override suspend fun currentUser(): AppResult<User> = withContext(dispatchers.io) {
+        safeCall { apiProvider.api().me().toDomain() }
     }
 
     override suspend fun refreshSession(): AppResult<Unit> = withContext(dispatchers.io) {
@@ -527,7 +536,12 @@ class StatsRepositoryImpl @Inject constructor(
                 .onFailure { lastError = it }
 
             if (!loaded) {
-                throw lastError ?: IllegalStateException("No se pudieron cargar las estadísticas")
+                throw lastError ?: IllegalStateException(
+                    AppMessages.text(
+                        "No se pudieron cargar las estadísticas",
+                        "Couldn't load your stats",
+                    ),
+                )
             }
         }
     }
@@ -557,15 +571,6 @@ private val DASHBOARD_SCROLLERS = listOf(
     DashboardScrollerItemRequest(id = "continue", type = "continue-reading", limit = 20),
     DashboardScrollerItemRequest(id = "up-next", type = "up-next-in-series", limit = 20),
     DashboardScrollerItemRequest(id = "random", type = "random", limit = 12),
-)
-
-private val SHELF_TITLES = mapOf(
-    "recently-added" to "Añadidos recientemente",
-    "continue-reading" to "Continúa leyendo",
-    "continue-listening" to "Continúa escuchando",
-    "up-next-in-series" to "A continuación en tus series",
-    "want-to-read" to "Quieres leer",
-    "random" to "Descubre",
 )
 
 @Singleton
@@ -863,7 +868,6 @@ class DashboardRepositoryImpl @Inject constructor(
                 DashboardShelf(
                     id = item.id,
                     type = type,
-                    title = SHELF_TITLES[type] ?: type,
                     books = item.books.map { it.toDomain(serverUrl) },
                 )
             }

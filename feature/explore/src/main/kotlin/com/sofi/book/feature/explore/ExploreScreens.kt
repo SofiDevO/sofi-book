@@ -45,6 +45,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -132,10 +134,13 @@ fun ExploreScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text("Explorar") },
+                title = { Text(stringResource(R.string.explore_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.explore_back),
+                        )
                     }
                 },
             )
@@ -150,7 +155,7 @@ fun ExploreScreen(
             OutlinedTextField(
                 value = state.query,
                 onValueChange = viewModel::onQueryChange,
-                placeholder = { Text("Buscar") },
+                placeholder = { Text(stringResource(R.string.explore_search)) },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                 singleLine = true,
                 shape = RoundedCornerShape(18.dp),
@@ -166,7 +171,7 @@ fun ExploreScreen(
                 FilterChip(
                     selected = state.filter == ExploreFilter.ALL,
                     onClick = { viewModel.onFilterChange(ExploreFilter.ALL) },
-                    label = { Text("Todo") },
+                    label = { Text(stringResource(R.string.explore_filter_all)) },
                 )
                 FilterChip(
                     selected = state.filter == ExploreFilter.ALPHABETICAL,
@@ -181,7 +186,7 @@ fun ExploreScreen(
                 FilterChip(
                     selected = state.filter == ExploreFilter.RECENT,
                     onClick = { viewModel.onFilterChange(ExploreFilter.RECENT) },
-                    label = { Text("Recientes") },
+                    label = { Text(stringResource(R.string.explore_filter_recent)) },
                 )
             }
             Spacer(Modifier.height(8.dp))
@@ -197,8 +202,8 @@ fun ExploreScreen(
                     onRetry = viewModel::retry,
                 )
                 itemCount == 0 -> EmptyState(
-                    title = "Sin resultados",
-                    message = "No hay entradas que coincidan con la búsqueda.",
+                    title = stringResource(R.string.explore_empty_title),
+                    message = stringResource(R.string.explore_empty_message),
                 )
                 isSeriesCategory -> LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
@@ -219,9 +224,9 @@ fun ExploreScreen(
                                     ExploreEntry(
                                         id = series.id,
                                         name = series.name,
-                                        subtitle = null,
                                         bookCount = series.bookCount,
                                         lastAddedAt = series.lastAddedAt,
+                                        isPeriodical = series.isPeriodical,
                                     ),
                                     state.category,
                                 )
@@ -258,10 +263,10 @@ private fun CategoryChips(
     onSelect: (String) -> Unit,
 ) {
     val categories = listOf(
-        CATEGORY_AUTHORS to ("Autores" to (counts?.authors ?: 0)),
-        CATEGORY_SERIES to ("Series" to (counts?.bookSeriesCount ?: 0)),
-        CATEGORY_MAGAZINES to ("Revistas" to (counts?.magazineCount ?: 0)),
-        CATEGORY_GENRES to ("Géneros" to (counts?.genreCount ?: 0)),
+        CATEGORY_AUTHORS to (stringResource(R.string.explore_category_authors) to (counts?.authors ?: 0)),
+        CATEGORY_SERIES to (stringResource(R.string.explore_category_series) to (counts?.bookSeriesCount ?: 0)),
+        CATEGORY_MAGAZINES to (stringResource(R.string.explore_category_magazines) to (counts?.magazineCount ?: 0)),
+        CATEGORY_GENRES to (stringResource(R.string.explore_category_genres) to (counts?.genreCount ?: 0)),
     )
     FlowRow(
         modifier = Modifier
@@ -336,9 +341,17 @@ private fun SeriesCard(series: SeriesSummary, onClick: () -> Unit) {
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = if (series.isPeriodical) {
-                        "${series.bookCount} números"
+                        pluralStringResource(
+                            R.plurals.explore_issues_count,
+                            series.bookCount,
+                            series.bookCount,
+                        )
                     } else {
-                        "${series.bookCount} libros"
+                        pluralStringResource(
+                            R.plurals.explore_books_count,
+                            series.bookCount,
+                            series.bookCount,
+                        )
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -444,15 +457,34 @@ private fun ExploreEntryRow(entry: ExploreEntry, onClick: () -> Unit) {
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                entry.subtitle?.let { subtitle ->
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                val subtitle = buildList {
+                    entry.authorsLine?.let(::add)
+                    add(
+                        if (entry.isPeriodical) {
+                            pluralStringResource(
+                                R.plurals.explore_issues_count,
+                                entry.bookCount,
+                                entry.bookCount,
+                            )
+                        } else {
+                            pluralStringResource(
+                                R.plurals.explore_books_count,
+                                entry.bookCount,
+                                entry.bookCount,
+                            )
+                        },
                     )
-                }
+                    entry.libraryCount?.let {
+                        add(pluralStringResource(R.plurals.explore_libraries_count, it, it))
+                    }
+                }.joinToString(" · ")
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -478,14 +510,17 @@ fun ExploreBooksScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = viewModel.name.ifBlank { "Libros" },
+                        text = viewModel.name.ifBlank { stringResource(R.string.explore_books_fallback) },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.explore_back),
+                        )
                     }
                 },
             )
@@ -499,8 +534,8 @@ fun ExploreBooksScreen(
                 onRetry = viewModel::load,
             )
             state.books.isEmpty() -> EmptyState(
-                title = "Sin libros",
-                message = "Esta entrada no tiene libros visibles.",
+                title = stringResource(R.string.explore_no_books_title),
+                message = stringResource(R.string.explore_no_books_message),
                 modifier = Modifier.padding(padding),
             )
             else -> LazyVerticalGrid(

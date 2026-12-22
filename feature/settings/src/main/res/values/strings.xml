@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Login -->
+    <string name="settings_login_tagline">Tu biblioteca BookOrbit, en el móvil.</string>
+    <string name="settings_login_server">Servidor</string>
+    <string name="settings_login_server_placeholder">https://tu-servidor.com</string>
+    <string name="settings_login_username">Usuario</string>
+    <string name="settings_login_password">Contraseña</string>
+    <string name="settings_login_hide_password">Ocultar contraseña</string>
+    <string name="settings_login_show_password">Mostrar contraseña</string>
+    <string name="settings_login_submit">Entrar</string>
+    <string name="settings_login_session_note">La sesión se guarda cifrada en el dispositivo y se renueva sola con el token de refresco, también tras reiniciar la app.</string>
+
+    <!-- Ajustes -->
+    <string name="settings_title">Ajustes</string>
+    <string name="settings_appearance">Apariencia</string>
+    <string name="settings_theme">Tema</string>
+    <string name="settings_theme_system">Sistema</string>
+    <string name="settings_theme_light">Claro</string>
+    <string name="settings_theme_dark">Oscuro</string>
+    <string name="settings_theme_auto">Auto</string>
+    <string name="settings_auto_dark_from">Oscuro desde</string>
+    <string name="settings_auto_light_from">Claro desde</string>
+    <string name="settings_background">Fondo</string>
+    <string name="settings_accent">Acento</string>
+    <string name="settings_language">Idioma</string>
+    <string name="settings_language_hint">Afecta a la interfaz y a los textos que BookOrbit devuelve.</string>
+    <string name="settings_language_system">Sistema</string>
+    <string name="settings_language_spanish">Español</string>
+    <string name="settings_language_english">English</string>
+    <string name="settings_server">Servidor</string>
+    <string name="settings_server_url">URL de BookOrbit</string>
+    <string name="settings_save">Guardar</string>
+    <string name="settings_account">Cuenta</string>
+    <string name="settings_logout">Cerrar sesión</string>
+    <string name="settings_about_description">Lector multi-formato para BookOrbit: EPUB, PDF, CBZ, CBR y CB7.</string>
+    <string name="settings_version">sofi-book %1$s</string>
+
+    <!-- Apariencia -->
+    <string name="appearance_background_default">Predeterminado</string>
+    <string name="appearance_background_midnight">Noche</string>
+    <string name="appearance_background_graphite">Grafito</string>
+    <string name="appearance_background_forest">Bosque</string>
+    <string name="appearance_background_plum">Ciruela</string>
+    <string name="appearance_background_sand">Arena</string>
+
+    <string name="appearance_accent_default">Predeterminado</string>
+    <string name="appearance_accent_periwinkle">Lavanda</string>
+    <string name="appearance_accent_neon">Cian neón</string>
+    <string name="appearance_accent_mint">Menta</string>
+    <string name="appearance_accent_rose">Rosa</string>
+    <string name="appearance_accent_amber">Ámbar</string>
+    <string name="appearance_accent_sky">Cielo</string>
+</resources>

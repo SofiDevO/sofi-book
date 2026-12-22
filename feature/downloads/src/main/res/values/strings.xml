@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="downloads_title">Descargas</string>
+    <string name="downloads_empty_title">Nada guardado</string>
+    <string name="downloads_empty_message">Descarga un libro desde su ficha para leerlo sin conexión.</string>
+    <string name="downloads_delete">Eliminar descarga</string>
+</resources>

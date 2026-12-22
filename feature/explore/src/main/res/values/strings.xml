@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="explore_title">Explorar</string>
+    <string name="explore_back">Volver</string>
+    <string name="explore_search">Buscar</string>
+    <string name="explore_filter_all">Todo</string>
+    <string name="explore_filter_recent">Recientes</string>
+    <string name="explore_empty_title">Sin resultados</string>
+    <string name="explore_empty_message">No hay entradas que coincidan con la búsqueda.</string>
+
+    <string name="explore_category_authors">Autores</string>
+    <string name="explore_category_series">Series</string>
+    <string name="explore_category_magazines">Revistas</string>
+    <string name="explore_category_genres">Géneros</string>
+
+    <plurals name="explore_books_count">
+        <item quantity="one">%d libro</item>
+        <item quantity="other">%d libros</item>
+    </plurals>
+    <plurals name="explore_issues_count">
+        <item quantity="one">%d número</item>
+        <item quantity="other">%d números</item>
+    </plurals>
+    <plurals name="explore_libraries_count">
+        <item quantity="one">%d biblioteca</item>
+        <item quantity="other">%d bibliotecas</item>
+    </plurals>
+
+    <string name="explore_books_fallback">Libros</string>
+    <string name="explore_no_books_title">Sin libros</string>
+    <string name="explore_no_books_message">Esta entrada no tiene libros visibles.</string>
+</resources>

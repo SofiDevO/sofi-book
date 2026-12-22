@@ -2,6 +2,7 @@ package com.sofi.book.feature.dashboard
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,8 +22,10 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -32,13 +35,21 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sofi.book.core.designsystem.BookCover
@@ -53,7 +64,13 @@ import com.sofi.book.core.model.BrowseCounts
 import com.sofi.book.core.model.DashboardData
 import com.sofi.book.core.model.DashboardShelf
 import com.sofi.book.core.model.Library
+import com.sofi.book.core.model.ReadingStreakSummary
+import java.time.DayOfWeek
+import java.time.LocalDate
 import java.time.LocalTime
+import java.time.Month
+import java.time.format.TextStyle
+import kotlinx.coroutines.flow.first
 
 const val HOME_ROUTE = "home"
 
@@ -65,18 +82,23 @@ fun DashboardScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
+    // Los textos del servidor (reto mensual, ADN lector…) llegan localizados:
+    // se recargan al entrar o al cambiar de idioma (la actividad se recrea).
+    LaunchedEffect(Unit) { viewModel.refresh() }
+
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,
     ) {
         when {
-            state.loading && state.data == null -> BrandLoader(message = "Preparando tu biblioteca…")
+            state.loading && state.data == null -> BrandLoader(message = stringResource(R.string.dashboard_preparing))
             state.data == null -> ErrorState(
-                message = state.error ?: "No se pudo cargar el inicio",
+                message = state.error ?: stringResource(R.string.dashboard_load_error),
                 onRetry = viewModel::refresh,
             )
             else -> DashboardContent(
                 data = state.data!!,
+                userName = state.userName,
                 refreshing = state.refreshing,
                 error = state.error,
                 onRefresh = viewModel::refresh,
@@ -90,6 +112,7 @@ fun DashboardScreen(
 @Composable
 private fun DashboardContent(
     data: DashboardData,
+    userName: String?,
     refreshing: Boolean,
     error: String?,
     onRefresh: () -> Unit,
@@ -105,7 +128,7 @@ private fun DashboardContent(
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         item {
-            DashboardHeader(refreshing = refreshing, onRefresh = onRefresh)
+            DashboardHeader(userName = userName, refreshing = refreshing, onRefresh = onRefresh)
         }
 
         if (data.fromLocalCache) {
@@ -115,7 +138,7 @@ private fun DashboardContent(
                     color = MaterialTheme.colorScheme.secondaryContainer,
                 ) {
                     Text(
-                        text = "Sin conexión · mostrando datos guardados",
+                        text = stringResource(R.string.dashboard_offline),
                         style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                     )
@@ -133,7 +156,7 @@ private fun DashboardContent(
 
         if (data.currentlyReading.isNotEmpty()) {
             item {
-                Shelf(title = "Sigue leyendo") {
+                Shelf(title = stringResource(R.string.dashboard_shelf_continue_reading)) {
                     BookCarousel(books = data.currentlyReading, onBookClick = onBookClick)
                 }
             }
@@ -144,18 +167,25 @@ private fun DashboardContent(
                 GlassCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Meta de lectura ${goal.year}", style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(R.string.dashboard_goal_title, goal.year), style = MaterialTheme.typography.titleMedium)
                             Text(
-                                text = "${goal.completedBooks} de ${goal.goalBooks ?: "∞"} libros",
+                                text = stringResource(
+                                    R.string.dashboard_goal_progress,
+                                    goal.completedBooks,
+                                    goal.goalBooks?.toString() ?: "∞",
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                         Text(
                             text = if ((goal.goalBooks ?: 0) > 0) {
-                                "${(goal.completedBooks * 100 / goal.goalBooks!!)}%"
+                                stringResource(
+                                    R.string.dashboard_percent,
+                                    goal.completedBooks * 100 / goal.goalBooks!!,
+                                )
                             } else {
-                                "Sin meta"
+                                stringResource(R.string.dashboard_goal_none)
                             },
                             style = MaterialTheme.typography.titleLarge,
                             color = MaterialTheme.colorScheme.primary,
@@ -178,43 +208,7 @@ private fun DashboardContent(
 
         data.streak?.let { streak ->
             item {
-                GlassCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("🔥", style = MaterialTheme.typography.headlineMedium)
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "${streak.currentStreak} días de racha",
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                            Text(
-                                text = "Récord: ${streak.longestStreak} días",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    if (streak.lastSevenDays.isNotEmpty()) {
-                        Spacer(Modifier.height(12.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            streak.lastSevenDays.takeLast(7).forEach { active ->
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(8.dp)
-                                        .background(
-                                            color = if (active) {
-                                                MaterialTheme.colorScheme.primary
-                                            } else {
-                                                MaterialTheme.colorScheme.surfaceVariant
-                                            },
-                                            shape = RoundedCornerShape(4.dp),
-                                        ),
-                                )
-                            }
-                        }
-                    }
-                }
+                GlassCard { StreakWidget(streak) }
             }
         }
 
@@ -244,7 +238,11 @@ private fun DashboardContent(
                         Spacer(Modifier.height(4.dp))
                         Text(
                             text = "${challenge.progress} / ${challenge.target}" +
-                                if (challenge.completed) " · completado" else "",
+                                if (challenge.completed) {
+                                    stringResource(R.string.dashboard_challenge_completed)
+                                } else {
+                                    ""
+                                },
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -257,7 +255,7 @@ private fun DashboardContent(
             if (dna.archetype.isNotBlank()) {
                 item {
                     GlassCard {
-                        Text("ADN lector", style = MaterialTheme.typography.labelLarge)
+                        Text(stringResource(R.string.dashboard_dna), style = MaterialTheme.typography.labelLarge)
                         Text(
                             text = dna.archetype,
                             style = MaterialTheme.typography.headlineSmall,
@@ -294,7 +292,7 @@ private fun DashboardContent(
                 GlassCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Diversidad lectora", style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(R.string.dashboard_diversity), style = MaterialTheme.typography.titleMedium)
                             Text(
                                 text = diversity.label,
                                 style = MaterialTheme.typography.bodySmall,
@@ -308,10 +306,10 @@ private fun DashboardContent(
                         )
                     }
                     Spacer(Modifier.height(10.dp))
-                    ScoreRow("Géneros", diversity.genreScore)
-                    ScoreRow("Autores", diversity.authorScore)
-                    ScoreRow("Época", diversity.eraScore)
-                    ScoreRow("Idioma", diversity.languageScore)
+                    ScoreRow(stringResource(R.string.dashboard_genres), diversity.genreScore)
+                    ScoreRow(stringResource(R.string.dashboard_authors), diversity.authorScore)
+                    ScoreRow(stringResource(R.string.dashboard_era), diversity.eraScore)
+                    ScoreRow(stringResource(R.string.dashboard_language), diversity.languageScore)
                 }
             }
         }
@@ -320,10 +318,14 @@ private fun DashboardContent(
             if (rhythm.days.isNotEmpty()) {
                 item {
                     GlassCard {
-                        Text("Ritmo de lectura", style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.dashboard_rhythm), style = MaterialTheme.typography.titleMedium)
                         Text(
-                            text = "${rhythm.consistencyPercent}% de constancia · " +
-                                "${rhythm.activeDays}/${rhythm.totalDays} días activos",
+                            text = stringResource(
+                                R.string.dashboard_rhythm_summary,
+                                rhythm.consistencyPercent,
+                                rhythm.activeDays,
+                                rhythm.totalDays,
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -337,18 +339,24 @@ private fun DashboardContent(
         data.yearProjection?.let { projection ->
             item {
                 GlassCard {
-                    Text("Proyección anual", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.dashboard_year_projection), style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Metric("Libros", projection.projectedBooks.toString())
-                        Metric("Páginas", projection.projectedPages.toString())
-                        Metric("Horas", projection.projectedHours.toString())
+                        Metric(stringResource(R.string.dashboard_books), projection.projectedBooks.toString())
+                        Metric(stringResource(R.string.dashboard_pages), projection.projectedPages.toString())
+                        Metric(stringResource(R.string.dashboard_hours), projection.projectedHours.toString())
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = "${projection.booksCompletedYtd} completados este año · " +
-                            "${projection.daysRemaining} días restantes" +
-                            (projection.trend?.let { " · tendencia $it" } ?: ""),
+                        text = stringResource(
+                            R.string.dashboard_year_projection_summary,
+                            projection.booksCompletedYtd,
+                            projection.daysRemaining,
+                        ) + (
+                            projection.trend?.let {
+                                stringResource(R.string.dashboard_year_projection_trend, it)
+                            } ?: ""
+                            ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -359,17 +367,20 @@ private fun DashboardContent(
         data.libraryOverview?.let { overview ->
             item {
                 GlassCard {
-                    Text("Tu biblioteca", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.dashboard_your_library), style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Metric("Libros", overview.totalBooks.toString())
-                        Metric("Autores", overview.totalAuthors.toString())
-                        Metric("Series", overview.totalSeries.toString())
+                        Metric(stringResource(R.string.dashboard_books), overview.totalBooks.toString())
+                        Metric(stringResource(R.string.dashboard_authors), overview.totalAuthors.toString())
+                        Metric(stringResource(R.string.dashboard_series), overview.totalSeries.toString())
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = "${formatBytes(overview.totalStorageBytes)} · " +
-                            "${overview.booksAddedThisYear} añadidos este año",
+                        text = stringResource(
+                            R.string.dashboard_library_summary,
+                            formatBytes(overview.totalStorageBytes),
+                            overview.booksAddedThisYear,
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -381,10 +392,10 @@ private fun DashboardContent(
             if (highlight.text.isNotBlank()) {
                 item {
                     GlassCard {
-                        Text("Cita del día", style = MaterialTheme.typography.labelLarge)
+                        Text(stringResource(R.string.dashboard_quote_of_day), style = MaterialTheme.typography.labelLarge)
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            text = "“${highlight.text}”",
+                            text = stringResource(R.string.dashboard_quote, highlight.text),
                             style = MaterialTheme.typography.bodyLarge,
                         )
                         val source = listOfNotNull(highlight.bookTitle, highlight.chapterTitle)
@@ -405,7 +416,7 @@ private fun DashboardContent(
         if (data.neglectedGems.isNotEmpty()) {
             item {
                 GlassCard {
-                    Text("Joyas olvidadas", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.dashboard_neglected_gems), style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(6.dp))
                     data.neglectedGems.take(4).forEach { gem ->
                         Row(
@@ -418,14 +429,14 @@ private fun DashboardContent(
                             Text("⭐", style = MaterialTheme.typography.bodyMedium)
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                text = gem.title ?: "Libro #${gem.bookId}",
+                                text = gem.title ?: stringResource(R.string.dashboard_book_number, gem.bookId),
                                 style = MaterialTheme.typography.bodyMedium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f),
                             )
                             Text(
-                                text = "${gem.waitingDays} d",
+                                text = stringResource(R.string.dashboard_waiting_days, gem.waitingDays),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -438,7 +449,7 @@ private fun DashboardContent(
         data.longWait?.let { wait ->
             item {
                 GlassCard {
-                    Text("Te espera desde hace tiempo", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.dashboard_long_wait), style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(6.dp))
                     Row(
                         modifier = Modifier
@@ -449,7 +460,7 @@ private fun DashboardContent(
                         BookCover(
                             book = Book(
                                 id = wait.bookId,
-                                title = wait.title ?: "Libro #${wait.bookId}",
+                                title = wait.title ?: stringResource(R.string.dashboard_book_number, wait.bookId),
                                 coverUrl = wait.coverUrl,
                             ),
                             modifier = Modifier.size(width = 52.dp, height = 78.dp),
@@ -457,14 +468,21 @@ private fun DashboardContent(
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = wait.title ?: "Libro #${wait.bookId}",
+                                text = wait.title ?: stringResource(R.string.dashboard_book_number, wait.bookId),
                                 style = MaterialTheme.typography.bodyMedium,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                text = "${wait.waitingDays} días sin abrir" +
-                                    (wait.pageCount?.let { " · $it páginas" } ?: ""),
+                                text = pluralStringResource(
+                                    R.plurals.dashboard_days_unopened,
+                                    wait.waitingDays,
+                                    wait.waitingDays,
+                                ) + (
+                                    wait.pageCount?.let {
+                                        pluralStringResource(R.plurals.dashboard_page_count, it, it)
+                                    } ?: ""
+                                    ),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -476,7 +494,7 @@ private fun DashboardContent(
 
         items(data.shelves, key = { it.id }) { shelf ->
             if (shelf.books.isNotEmpty()) {
-                Shelf(title = shelf.title) {
+                Shelf(title = shelfTitle(shelf.type)) {
                     BookCarousel(books = shelf.books, onBookClick = onBookClick)
                 }
             }
@@ -497,8 +515,8 @@ private fun DashboardContent(
         ) {
             item {
                 EmptyState(
-                    title = "Nada por aquí todavía",
-                    message = "Añade libros a tu biblioteca de BookOrbit y vuelve a cargar.",
+                    title = stringResource(R.string.dashboard_empty_title),
+                    message = stringResource(R.string.dashboard_empty_message),
                     modifier = Modifier.height(280.dp),
                 )
             }
@@ -507,16 +525,16 @@ private fun DashboardContent(
 }
 
 @Composable
-private fun DashboardHeader(refreshing: Boolean, onRefresh: () -> Unit) {
+private fun DashboardHeader(userName: String?, refreshing: Boolean, onRefresh: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = greeting(),
+                text = greeting(userName),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                text = "Inicio",
+                text = stringResource(R.string.dashboard_title),
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
             )
@@ -525,7 +543,7 @@ private fun DashboardHeader(refreshing: Boolean, onRefresh: () -> Unit) {
             if (refreshing) {
                 CircularProgressIndicator(modifier = Modifier.size(20.dp))
             } else {
-                Icon(Icons.Default.Refresh, contentDescription = "Recargar")
+                Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.dashboard_refresh))
             }
         }
     }
@@ -534,10 +552,10 @@ private fun DashboardHeader(refreshing: Boolean, onRefresh: () -> Unit) {
 @Composable
 private fun BrowseCounters(counts: BrowseCounts, onExplore: (String) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        CounterTile("Autores", counts.authors, Modifier.weight(1f)) { onExplore("authors") }
-        CounterTile("Series", counts.bookSeriesCount, Modifier.weight(1f)) { onExplore("series") }
-        CounterTile("Revistas", counts.magazineCount, Modifier.weight(1f)) { onExplore("magazines") }
-        CounterTile("Géneros", counts.genreCount, Modifier.weight(1f)) { onExplore("genres") }
+        CounterTile(stringResource(R.string.dashboard_counter_authors), counts.authors, Modifier.weight(1f)) { onExplore("authors") }
+        CounterTile(stringResource(R.string.dashboard_counter_series), counts.bookSeriesCount, Modifier.weight(1f)) { onExplore("series") }
+        CounterTile(stringResource(R.string.dashboard_counter_magazines), counts.magazineCount, Modifier.weight(1f)) { onExplore("magazines") }
+        CounterTile(stringResource(R.string.dashboard_counter_genres), counts.genreCount, Modifier.weight(1f)) { onExplore("genres") }
     }
 }
 
@@ -580,7 +598,7 @@ private fun CounterTile(
 @Composable
 private fun LibrariesStrip(libraries: List<Library>) {
     Column {
-        SectionHeader(title = "Bibliotecas")
+        SectionHeader(title = stringResource(R.string.dashboard_libraries))
         Spacer(Modifier.height(8.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(libraries, key = { it.id }) { library ->
@@ -725,14 +743,232 @@ private fun RhythmBars(seconds: List<Long>) {
     }
 }
 
-private fun greeting(): String = when (LocalTime.now().hour) {
-    in 5..11 -> "Buenos días"
-    in 12..19 -> "Buenas tardes"
-    else -> "Buenas noches"
+@Composable
+private fun StreakWidget(streak: ReadingStreakSummary) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            imageVector = Icons.Filled.LocalFireDepartment,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = stringResource(R.string.dashboard_streak_title),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = pluralStringResource(
+                R.plurals.dashboard_streak_best,
+                streak.longestStreak,
+                streak.longestStreak,
+            ),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    Spacer(Modifier.height(8.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = pluralStringResource(
+                R.plurals.dashboard_streak_current,
+                streak.currentStreak,
+                streak.currentStreak,
+            ),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+        )
+        Spacer(Modifier.weight(1f))
+        val todayMinutes = streak.dailyMinutes.lastOrNull() ?: 0
+        Text(
+            text = if (todayMinutes > 0) {
+                stringResource(R.string.dashboard_streak_today_counted)
+            } else {
+                stringResource(R.string.dashboard_streak_today_pending)
+            },
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    val start = remember(streak.startDate) {
+        streak.startDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    }
+    if (start != null && streak.dailyMinutes.isNotEmpty()) {
+        Spacer(Modifier.height(12.dp))
+        StreakCalendar(start = start, minutes = streak.dailyMinutes)
+        Spacer(Modifier.height(10.dp))
+        StreakLegend(minutes = streak.dailyMinutes)
+    }
 }
 
+/**
+ * Mapa de calor de lectura (estilo contribuciones): una columna por semana,
+ * de lunes a domingo, con el nivel de color según los minutos leídos. Las
+ * celdas tienen tamaño fijo y la tira se desplaza en horizontal, empezando
+ * por la fecha más reciente.
+ */
+@Composable
+private fun StreakCalendar(start: LocalDate, minutes: List<Int>) {
+    val locale = LocalConfiguration.current.locales[0]
+    // Hueco inicial para que la primera columna empiece en lunes.
+    val leading = (start.dayOfWeek.value - DayOfWeek.MONDAY.value + 7) % 7
+    val weeks = (leading + minutes.size + 6) / 7
+    val months = remember(start, weeks, leading, locale) {
+        val changes = mutableListOf<Pair<Month, Int>>()
+        var lastMonth: Month? = null
+        for (column in 0 until weeks) {
+            val offset = column * 7 - leading
+            val date = if (offset <= 0) start else start.plusDays(offset.toLong())
+            if (date.month != lastMonth) {
+                changes += date.month to column
+                lastMonth = date.month
+            }
+        }
+        // Sin sitio para un mes parcial (principio o final) se omite.
+        changes.filterIndexed { index, (_, column) ->
+            val end = changes.getOrNull(index + 1)?.second ?: weeks
+            end - column >= 2
+        }.map { (month, column) ->
+            month.getDisplayName(TextStyle.SHORT, locale).removeSuffix(".").take(3) to column
+        }
+    }
+    val gap = 3.dp
+    val cell = 12.dp
+    val step = cell + gap
+    val scrollState = rememberScrollState()
+    LaunchedEffect(weeks) {
+        // Arranca en las fechas recientes; se puede arrastrar hacia atrás.
+        snapshotFlow { scrollState.maxValue }.first { it > 0 }
+        scrollState.scrollTo(scrollState.maxValue)
+    }
+
+    Column(modifier = Modifier.horizontalScroll(scrollState)) {
+        Row {
+            val firstColumn = months.firstOrNull()?.second ?: 0
+            if (firstColumn > 0) Spacer(Modifier.width(step * firstColumn))
+            months.forEachIndexed { index, (label, column) ->
+                val end = months.getOrNull(index + 1)?.second ?: weeks
+                Text(
+                    text = label,
+                    modifier = Modifier.width(step * (end - column)),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+            repeat(weeks) { column ->
+                Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                    repeat(7) { row ->
+                        val index = column * 7 + row - leading
+                        Box(
+                            modifier = Modifier
+                                .size(cell)
+                                .background(
+                                    color = streakColor(minutes.getOrNull(index), index in minutes.indices),
+                                    shape = RoundedCornerShape(3.dp),
+                                ),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Resumen de días leídos y leyenda de intensidad del mapa de racha. */
+@Composable
+private fun StreakLegend(minutes: List<Int>) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        val readingDays = minutes.count { it > 0 }
+        Text(
+            text = pluralStringResource(
+                R.plurals.dashboard_streak_reading_days,
+                readingDays,
+                readingDays,
+            ),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = stringResource(R.string.dashboard_streak_less),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.width(6.dp))
+        listOf(0f, 0.25f, 0.45f, 0.7f, 1f).forEach { alpha ->
+            Box(
+                modifier = Modifier
+                    .size(9.dp)
+                    .background(
+                        color = if (alpha == 0f) {
+                            MaterialTheme.colorScheme.surfaceVariant
+                        } else {
+                            MaterialTheme.colorScheme.primary.copy(alpha = alpha)
+                        },
+                        shape = RoundedCornerShape(2.dp),
+                    ),
+            )
+            Spacer(Modifier.width(3.dp))
+        }
+        Spacer(Modifier.width(3.dp))
+        Text(
+            text = stringResource(R.string.dashboard_streak_more),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun streakColor(minutes: Int?, inRange: Boolean): Color {
+    if (!inRange) return Color.Transparent
+    if (minutes == null || minutes <= 0) return MaterialTheme.colorScheme.surfaceVariant
+    val alpha = when {
+        minutes < 10 -> 0.25f
+        minutes < 30 -> 0.45f
+        minutes < 60 -> 0.7f
+        else -> 1f
+    }
+    return MaterialTheme.colorScheme.primary.copy(alpha = alpha)
+}
+
+@Composable
+private fun greeting(userName: String?): String {
+    val base = stringResource(
+        when (LocalTime.now().hour) {
+            in 5..11 -> R.string.dashboard_greeting_morning
+            in 12..19 -> R.string.dashboard_greeting_afternoon
+            else -> R.string.dashboard_greeting_evening
+        },
+    )
+    return if (userName.isNullOrBlank()) {
+        base
+    } else {
+        stringResource(R.string.dashboard_greeting_named, base, userName)
+    }
+}
+
+@Composable
+private fun shelfTitle(type: String): String = when (type) {
+    "recently-added" -> stringResource(R.string.dashboard_shelf_recently_added)
+    "continue-reading" -> stringResource(R.string.dashboard_shelf_continue_reading)
+    "continue-listening" -> stringResource(R.string.dashboard_shelf_continue_listening)
+    "up-next-in-series" -> stringResource(R.string.dashboard_shelf_up_next)
+    "want-to-read" -> stringResource(R.string.dashboard_shelf_want_to_read)
+    "random" -> stringResource(R.string.dashboard_shelf_random)
+    else -> type
+}
+
+@Composable
 private fun formatBytes(bytes: Long): String {
     if (bytes <= 0L) return "0 GB"
     val gb = bytes / 1024.0 / 1024.0 / 1024.0
-    return "%.1f GB".format(gb).replace('.', ',')
+    val locale = LocalConfiguration.current.locales[0]
+    return String.format(locale, "%.1f GB", gb)
 }

@@ -3,6 +3,7 @@ package com.sofi.book.feature.library
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.sofi.book.core.common.AppMessages
 import com.sofi.book.core.common.AppResult
 import com.sofi.book.core.common.userMessage
 import com.sofi.book.core.domain.DeleteDownloadUseCase
@@ -170,7 +171,13 @@ class BookDetailViewModel @Inject constructor(
             _state.update { it.copy(busy = true, message = null) }
             when (val result = downloadBook(detail.book.id, file.id, file.format)) {
                 is AppResult.Success -> _state.update {
-                    it.copy(busy = false, message = "Descarga completada")
+                    it.copy(
+                        busy = false,
+                        message = AppMessages.text(
+                            es = "Descarga completada",
+                            en = "Download complete",
+                        ),
+                    )
                 }
                 is AppResult.Failure -> _state.update {
                     it.copy(busy = false, message = result.error.userMessage())
@@ -185,7 +192,13 @@ class BookDetailViewModel @Inject constructor(
             _state.update { it.copy(busy = true, message = null) }
             when (val result = deleteDownload(file.id)) {
                 is AppResult.Success -> _state.update {
-                    it.copy(busy = false, message = "Descarga eliminada")
+                    it.copy(
+                        busy = false,
+                        message = AppMessages.text(
+                            es = "Descarga eliminada",
+                            en = "Download removed",
+                        ),
+                    )
                 }
                 is AppResult.Failure -> _state.update {
                     it.copy(busy = false, message = result.error.userMessage())

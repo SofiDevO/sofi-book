@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="downloads_title">Downloads</string>
+    <string name="downloads_empty_title">Nothing saved</string>
+    <string name="downloads_empty_message">Download a book from its detail page to read it offline.</string>
+    <string name="downloads_delete">Remove download</string>
+</resources>

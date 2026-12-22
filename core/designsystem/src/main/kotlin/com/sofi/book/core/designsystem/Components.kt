@@ -44,7 +44,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -74,7 +76,10 @@ fun BookCover(
         } else {
             AsyncImage(
                 model = book.coverUrl,
-                contentDescription = "Portada de ${book.title}",
+                contentDescription = stringResource(
+                    R.string.common_book_cover_description,
+                    book.title,
+                ),
                 contentScale = contentScale,
                 modifier = Modifier.fillMaxSize(),
             )
@@ -226,10 +231,10 @@ fun ErrorState(
     onRetry: (() -> Unit)? = null,
 ) {
     EmptyState(
-        title = "Algo se torció",
+        title = stringResource(R.string.common_error_title),
         message = message,
         modifier = modifier,
-        actionLabel = if (onRetry != null) "Reintentar" else null,
+        actionLabel = if (onRetry != null) stringResource(R.string.common_retry) else null,
         onAction = onRetry,
     )
 }
@@ -297,8 +302,14 @@ fun BookRow(
                     FormatBadge(book.format)
                     Spacer(Modifier.width(8.dp))
                     if (book.progressPercent > 0.0) {
+                        val locale = LocalConfiguration.current.locales[0]
+                        val percent = remember(book.progressPercent, locale) {
+                            java.text.NumberFormat.getPercentInstance(locale).apply {
+                                maximumFractionDigits = 0
+                            }.format(book.progressPercent)
+                        }
                         Text(
-                            text = "${(book.progressPercent * 100).toInt()}%",
+                            text = percent,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

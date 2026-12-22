@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stats_title">Reading stats</string>
+    <string name="stats_achievements">Achievements</string>
+    <string name="stats_no_achievements">No achievements yet. Keep reading and they’ll show up here.</string>
+    <string name="stats_in_progress">In progress</string>
+    <string name="stats_completed">Finished</string>
+    <string name="stats_total">Total</string>
+    <string name="stats_mean_progress">Average progress %1$s</string>
+    <string name="stats_reading_time">Reading time: %1$s</string>
+    <string name="stats_secret_achievement">Secret achievement</string>
+    <string name="stats_duration_hours_minutes">%1$d h %2$d min</string>
+    <string name="stats_duration_minutes">%1$d min</string>
+    <string name="stats_duration_none">0 min</string>
+</resources>

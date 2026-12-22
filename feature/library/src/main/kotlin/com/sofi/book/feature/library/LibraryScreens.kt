@@ -54,8 +54,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import java.text.NumberFormat
 import kotlin.math.roundToInt
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.window.Dialog
@@ -118,16 +122,16 @@ fun LibraryScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text("Biblioteca") },
+                title = { Text(stringResource(R.string.library_title)) },
                 actions = {
                     IconButton(onClick = onExplore) {
-                        Icon(Icons.Default.List, contentDescription = "Explorar")
+                        Icon(Icons.Default.List, contentDescription = stringResource(R.string.library_explore))
                     }
                     IconButton(onClick = viewModel::refresh, enabled = !state.refreshing) {
                         if (state.refreshing) {
                             CircularProgressIndicator(modifier = Modifier.size(20.dp))
                         } else {
-                            Icon(Icons.Default.Refresh, contentDescription = "Actualizar")
+                            Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.library_refresh))
                         }
                     }
                 },
@@ -143,7 +147,7 @@ fun LibraryScreen(
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 singleLine = true,
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                placeholder = { Text("Buscar título o autor") },
+                placeholder = { Text(stringResource(R.string.library_search_placeholder)) },
             )
 
             LibraryFilterChips(
@@ -161,14 +165,18 @@ fun LibraryScreen(
                     onRetry = viewModel::refresh,
                 )
                 state.visibleBooks.isEmpty() -> EmptyState(
-                    title = "Sin libros todavía",
+                    title = stringResource(R.string.library_empty_title),
                     message = if (state.query.isBlank()) {
-                        "Descarga la biblioteca desde BookOrbit o añade libros al servidor."
+                        stringResource(R.string.library_empty_message)
                     } else {
-                        "No hay coincidencias para \"${state.query}\"."
+                        stringResource(R.string.library_no_matches, state.query)
                     },
                     icon = Icons.Default.MenuBook,
-                    actionLabel = if (state.query.isBlank()) "Reintentar" else null,
+                    actionLabel = if (state.query.isBlank()) {
+                        stringResource(R.string.library_retry)
+                    } else {
+                        null
+                    },
                     onAction = viewModel::refresh,
                 )
                 else -> LazyVerticalGrid(
@@ -207,7 +215,7 @@ private fun LibraryFilterChips(
         FilterChip(
             selected = selectedId == null,
             onClick = { onSelect(null) },
-            label = { Text("Todas · $totalBooks") },
+            label = { Text(stringResource(R.string.library_all_libraries, totalBooks)) },
         )
         libraries.forEach { library ->
             FilterChip(
@@ -252,7 +260,7 @@ private fun BookGridItem(book: Book, onClick: () -> Unit) {
                 .height(2.dp),
         )
         Text(
-            text = "Abrir",
+            text = stringResource(R.string.library_open),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier
@@ -277,10 +285,13 @@ fun BookDetailScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text(detail?.book?.title ?: "Libro") },
+                title = { Text(detail?.book?.title ?: stringResource(R.string.library_book_fallback)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.library_back),
+                        )
                     }
                 },
             )
@@ -289,7 +300,7 @@ fun BookDetailScreen(
         when {
             state.loading -> LoadingState(Modifier.padding(padding))
             detail == null -> ErrorState(
-                message = state.error ?: "No se pudo cargar el libro",
+                message = state.error ?: stringResource(R.string.library_load_error),
                 modifier = Modifier.padding(padding),
                 onRetry = viewModel::load,
             )
@@ -356,7 +367,10 @@ fun BookDetailScreen(
                             Spacer(Modifier.width(8.dp))
                             if (detail.book.progressPercent > 0.0) {
                                 Text(
-                                    text = "Progreso ${(detail.book.progressPercent * 100).roundToInt()}%",
+                                    text = stringResource(
+                                        R.string.library_progress,
+                                        formatPercent(detail.book.progressPercent),
+                                    ),
                                     style = MaterialTheme.typography.labelMedium,
                                 )
                             }
@@ -374,7 +388,7 @@ fun BookDetailScreen(
                 Spacer(Modifier.height(20.dp))
 
                 if (detail.files.size > 1) {
-                    Text("Archivo", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.library_file), style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         detail.files.forEach { file ->
@@ -382,7 +396,13 @@ fun BookDetailScreen(
                                 selected = state.selectedFile?.id == file.id,
                                 onClick = { viewModel.selectFile(file) },
                                 label = {
-                                    Text(file.format.name + if (file.isPrimary) " · principal" else "")
+                                    Text(
+                                        file.format.name + if (file.isPrimary) {
+                                            stringResource(R.string.library_primary_suffix)
+                                        } else {
+                                            ""
+                                        },
+                                    )
                                 },
                             )
                         }
@@ -393,7 +413,7 @@ fun BookDetailScreen(
                 detail.book.description?.takeIf { it.isNotBlank() }?.let { description ->
                     var expanded by remember(detail.book.id) { mutableStateOf(false) }
                     var canExpand by remember(description) { mutableStateOf(false) }
-                    Text("Sinopsis", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.library_synopsis), style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(6.dp))
                     Text(
                         text = description,
@@ -410,7 +430,13 @@ fun BookDetailScreen(
                             onClick = { expanded = !expanded },
                             contentPadding = PaddingValues(0.dp),
                         ) {
-                            Text(if (expanded) "Mostrar menos" else "Mostrar más")
+                            Text(
+                                if (expanded) {
+                                    stringResource(R.string.library_show_less)
+                                } else {
+                                    stringResource(R.string.library_show_more)
+                                },
+                            )
                         }
                     }
                     Spacer(Modifier.height(20.dp))
@@ -429,7 +455,7 @@ fun BookDetailScreen(
                     ) {
                         Icon(Icons.Default.MenuBook, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Leer")
+                        Text(stringResource(R.string.library_read))
                     }
                     OutlinedButton(
                         onClick = viewModel::download,
@@ -445,7 +471,10 @@ fun BookDetailScreen(
                         onClick = viewModel::removeDownload,
                         enabled = !state.busy,
                     ) {
-                        Icon(Icons.Default.Delete, contentDescription = "Borrar descarga")
+                        Icon(
+                            Icons.Default.Delete,
+                            contentDescription = stringResource(R.string.library_delete_download),
+                        )
                     }
                 }
 
@@ -457,7 +486,7 @@ fun BookDetailScreen(
                 if (detail.book.downloaded) {
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        text = "Disponible sin conexión",
+                        text = stringResource(R.string.library_offline_available),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary,
                     )
@@ -465,7 +494,7 @@ fun BookDetailScreen(
 
                 if (state.similarBooks.isNotEmpty()) {
                     Spacer(Modifier.height(28.dp))
-                    Text("Libros similares", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.library_similar_books), style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(10.dp))
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         items(state.similarBooks, key = { it.id }) { similar ->
@@ -505,7 +534,7 @@ private fun BookReadingStats(
     val latestServer = serverProgress
         .maxByOrNull { it.updatedAt }
         ?.takeIf { it.updatedAt > 0 }
-    val progress = (book.progressPercent * 100).roundToInt()
+    val progress = book.progressPercent
     val page = book.pageNumber ?: latestServer?.pageNumber
     val lastRead = book.lastReadAt ?: latestServer?.updatedAt?.let {
         java.time.Instant.ofEpochMilli(it).toString()
@@ -525,12 +554,12 @@ private fun BookReadingStats(
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "Tu lectura",
+                    text = stringResource(R.string.library_your_reading),
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f),
                 )
                 Text(
-                    text = "$progress%",
+                    text = formatPercent(progress),
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.primary,
                 )
@@ -541,14 +570,32 @@ private fun BookReadingStats(
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(12.dp))
-            StatLine("Página", page?.toString() ?: "—")
-            StatLine("Última lectura", formatBookDate(lastRead) ?: "Sin empezar")
-            StatLine("Formato", "${book.format.name} · ${detail.files.size} archivo(s)")
-            StatLine("Tamaño", size?.let { "%.1f MB".format(it / 1024.0 / 1024.0) } ?: "—")
+            StatLine(stringResource(R.string.library_page), page?.toString() ?: "—")
+            StatLine(
+                stringResource(R.string.library_last_read),
+                formatBookDate(lastRead) ?: stringResource(R.string.library_not_started),
+            )
+            StatLine(
+                stringResource(R.string.library_format),
+                pluralStringResource(
+                    R.plurals.library_files_count,
+                    detail.files.size,
+                    book.format.name,
+                    detail.files.size,
+                ),
+            )
+            StatLine(
+                stringResource(R.string.library_size),
+                size?.let { stringResource(R.string.library_size_mb, formatMegabytes(it)) } ?: "—",
+            )
             latestServer?.let { server ->
                 StatLine(
-                    "Progreso en servidor",
-                    "${(server.percentage * 100).roundToInt()}% · ${formatBookDate(server.updatedAt?.let { java.time.Instant.ofEpochMilli(it).toString() })}",
+                    stringResource(R.string.library_server_progress),
+                    stringResource(
+                        R.string.library_server_progress_value,
+                        formatPercent(server.percentage),
+                        formatBookDate(server.updatedAt?.let { java.time.Instant.ofEpochMilli(it).toString() }) ?: "—",
+                    ),
                 )
             }
         }
@@ -568,11 +615,37 @@ private fun StatLine(label: String, value: String) {
     }
 }
 
-private fun formatBookDate(iso: String?): String? = iso?.let { raw ->
-    runCatching {
-        java.time.Instant.parse(raw)
-            .atZone(java.time.ZoneId.systemDefault())
-            .takeIf { it.year >= 2000 }
-            ?.format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy · HH:mm"))
-    }.getOrNull()
+@Composable
+private fun formatPercent(fraction: Double): String {
+    val locale = LocalConfiguration.current.locales[0]
+    return remember(fraction, locale) {
+        NumberFormat.getPercentInstance(locale).apply {
+            maximumFractionDigits = 0
+        }.format(fraction)
+    }
+}
+
+@Composable
+private fun formatMegabytes(bytes: Long): String {
+    val locale = LocalConfiguration.current.locales[0]
+    return remember(bytes, locale) {
+        String.format(locale, "%.1f", bytes / 1024.0 / 1024.0)
+    }
+}
+
+@Composable
+private fun formatBookDate(iso: String?): String? {
+    val locale = LocalConfiguration.current.locales[0]
+    return remember(iso, locale) {
+        iso?.let { raw ->
+            runCatching {
+                java.time.Instant.parse(raw)
+                    .atZone(java.time.ZoneId.systemDefault())
+                    .takeIf { it.year >= 2000 }
+                    ?.format(
+                        java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy · HH:mm", locale),
+                    )
+            }.getOrNull()
+        }
+    }
 }

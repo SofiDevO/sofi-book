@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stats_title">Estadísticas</string>
+    <string name="stats_achievements">Logros</string>
+    <string name="stats_no_achievements">Todavía no hay logros. Sigue leyendo y aparecerán aquí.</string>
+    <string name="stats_in_progress">En curso</string>
+    <string name="stats_completed">Terminados</string>
+    <string name="stats_total">Total</string>
+    <string name="stats_mean_progress">Progreso medio %1$s</string>
+    <string name="stats_reading_time">Tiempo de lectura: %1$s</string>
+    <string name="stats_secret_achievement">Logro secreto</string>
+    <string name="stats_duration_hours_minutes">%1$d h %2$d min</string>
+    <string name="stats_duration_minutes">%1$d min</string>
+    <string name="stats_duration_none">0 min</string>
+</resources>

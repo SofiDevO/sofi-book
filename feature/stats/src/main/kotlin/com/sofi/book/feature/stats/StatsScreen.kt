@@ -26,11 +26,16 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import java.text.NumberFormat
 import kotlin.math.roundToInt
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -83,7 +88,6 @@ class StatsViewModel @Inject constructor(
                 _state.update { it.copy(achievements = achievements) }
             }
         }
-        refresh()
     }
 
     fun refresh() {
@@ -104,11 +108,15 @@ class StatsViewModel @Inject constructor(
 fun StatsScreen(viewModel: StatsViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
+    // El catálogo de logros lo localiza el servidor según Accept-Language:
+    // se recarga al entrar o al cambiar de idioma (la actividad se recrea).
+    LaunchedEffect(Unit) { viewModel.refresh() }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text("Estadísticas") },
+                title = { Text(stringResource(R.string.stats_title)) },
                 actions = {
                     IconButton(onClick = viewModel::refresh, enabled = !state.refreshing) {
                         if (state.refreshing) {
@@ -140,12 +148,12 @@ fun StatsScreen(viewModel: StatsViewModel = hiltViewModel()) {
             }
             item {
                 Spacer(Modifier.height(8.dp))
-                SectionHeader(title = "Logros")
+                SectionHeader(title = stringResource(R.string.stats_achievements))
             }
             if (state.achievements.isEmpty() && !state.loading) {
                 item {
                     Text(
-                        text = "Todavía no hay logros. Sigue leyendo y aparecerán aquí.",
+                        text = stringResource(R.string.stats_no_achievements),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -170,13 +178,18 @@ private fun StatsSummary(stats: UserStats) {
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                StatBlock("En curso", stats.inProgressBooks.toString())
-                StatBlock("Terminados", stats.completedBooks.toString())
-                StatBlock("Total", stats.trackedBooks.toString())
+                StatBlock(stringResource(R.string.stats_in_progress), stats.inProgressBooks.toString())
+                StatBlock(stringResource(R.string.stats_completed), stats.completedBooks.toString())
+                StatBlock(stringResource(R.string.stats_total), stats.trackedBooks.toString())
             }
             Spacer(Modifier.height(16.dp))
+            val locale = LocalConfiguration.current.locales[0]
+            val meanProgress = remember(stats.meanProgressPercent, locale) {
+                NumberFormat.getPercentInstance(locale)
+                    .format(stats.meanProgressPercent / 100.0)
+            }
             Text(
-                text = "Progreso medio ${stats.meanProgressPercent.roundToInt()}%",
+                text = stringResource(R.string.stats_mean_progress, meanProgress),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -187,7 +200,7 @@ private fun StatsSummary(stats: UserStats) {
             )
             Spacer(Modifier.height(12.dp))
             Text(
-                text = "Tiempo de lectura: ${formatDuration(stats.readingSeconds)}",
+                text = stringResource(R.string.stats_reading_time, formatDuration(stats.readingSeconds)),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -236,7 +249,7 @@ private fun AchievementCard(achievement: Achievement) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = if (achievement.secret && !achievement.earned) {
-                        "Logro secreto"
+                        stringResource(R.string.stats_secret_achievement)
                     } else {
                         achievement.name
                     },
@@ -272,9 +285,14 @@ private fun AchievementCard(achievement: Achievement) {
     }
 }
 
+@Composable
 private fun formatDuration(seconds: Long): String {
-    if (seconds <= 0L) return "0 min"
+    if (seconds <= 0L) return stringResource(R.string.stats_duration_none)
     val hours = seconds / 3600
     val minutes = (seconds % 3600) / 60
-    return if (hours > 0) "${hours} h ${minutes} min" else "$minutes min"
+    return if (hours > 0) {
+        stringResource(R.string.stats_duration_hours_minutes, hours, minutes)
+    } else {
+        stringResource(R.string.stats_duration_minutes, minutes)
+    }
 }

@@ -28,7 +28,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.AutoStories
-import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Dns
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
@@ -46,14 +49,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -71,6 +75,7 @@ import com.sofi.book.core.designsystem.isDarkScheme
 import com.sofi.book.core.designsystem.previewColor
 import com.sofi.book.core.model.AppAccent
 import com.sofi.book.core.model.AppBackground
+import com.sofi.book.core.model.AppLanguage
 import com.sofi.book.core.model.ThemeMode
 
 const val LOGIN_ROUTE = "login"
@@ -105,7 +110,7 @@ fun LoginScreen(
             Spacer(Modifier.height(16.dp))
             Text("sofi-book", style = MaterialTheme.typography.displaySmall)
             Text(
-                text = "Tu biblioteca BookOrbit, en el móvil.",
+                text = stringResource(R.string.settings_login_tagline),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -115,8 +120,8 @@ fun LoginScreen(
             OutlinedTextField(
                 value = state.serverUrl,
                 onValueChange = viewModel::onServerUrlChange,
-                label = { Text("Servidor") },
-                placeholder = { Text("https://tu-servidor.com") },
+                label = { Text(stringResource(R.string.settings_login_server)) },
+                placeholder = { Text(stringResource(R.string.settings_login_server_placeholder)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Uri,
@@ -128,7 +133,7 @@ fun LoginScreen(
             OutlinedTextField(
                 value = state.username,
                 onValueChange = viewModel::onUsernameChange,
-                label = { Text("Usuario") },
+                label = { Text(stringResource(R.string.settings_login_username)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                 modifier = Modifier.fillMaxWidth(),
@@ -137,7 +142,7 @@ fun LoginScreen(
             OutlinedTextField(
                 value = state.password,
                 onValueChange = viewModel::onPasswordChange,
-                label = { Text("Contraseña") },
+                label = { Text(stringResource(R.string.settings_login_password)) },
                 singleLine = true,
                 visualTransformation = if (state.passwordVisible) {
                     VisualTransformation.None
@@ -153,9 +158,9 @@ fun LoginScreen(
                                 Icons.Filled.Visibility
                             },
                             contentDescription = if (state.passwordVisible) {
-                                "Ocultar contraseña"
+                                stringResource(R.string.settings_login_hide_password)
                             } else {
-                                "Mostrar contraseña"
+                                stringResource(R.string.settings_login_show_password)
                             },
                         )
                     }
@@ -189,14 +194,13 @@ fun LoginScreen(
                         color = MaterialTheme.colorScheme.onPrimary,
                     )
                 } else {
-                    Text("Entrar")
+                    Text(stringResource(R.string.settings_login_submit))
                 }
             }
 
             Spacer(Modifier.height(16.dp))
             Text(
-                text = "La sesión se guarda cifrada en el dispositivo y se renueva sola " +
-                    "con el token de refresco, también tras reiniciar la app.",
+                text = stringResource(R.string.settings_login_session_note),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -208,14 +212,15 @@ fun LoginScreen(
 @Composable
 fun SettingsScreen(
     onLoggedOut: () -> Unit,
+    appLanguage: AppLanguage,
+    onAppLanguageChange: (AppLanguage) -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    var expandedGroup by remember { mutableStateOf<String?>(null) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = { TopAppBar(title = { Text("Ajustes") }) },
+        topBar = { TopAppBar(title = { Text(stringResource(R.string.settings_title)) }) },
     ) { padding ->
         Column(
             modifier = Modifier
@@ -226,15 +231,12 @@ fun SettingsScreen(
         ) {
             val dark = MaterialTheme.colorScheme.isDarkScheme()
 
-            SettingsGroup(
-                title = "Apariencia",
-                expanded = expandedGroup == "Apariencia",
-                onToggle = {
-                    expandedGroup = if (expandedGroup == "Apariencia") null else "Apariencia"
-                },
+            SettingsSection(
+                title = stringResource(R.string.settings_appearance),
+                icon = Icons.Filled.Palette,
             ) {
                 Text(
-                    text = "Tema",
+                    text = stringResource(R.string.settings_theme),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -243,20 +245,20 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    ThemeOption("Sistema", ThemeMode.SYSTEM, state.themeMode, viewModel::onThemeModeChange)
-                    ThemeOption("Claro", ThemeMode.LIGHT, state.themeMode, viewModel::onThemeModeChange)
-                    ThemeOption("Oscuro", ThemeMode.DARK, state.themeMode, viewModel::onThemeModeChange)
-                    ThemeOption("Auto", ThemeMode.AUTO, state.themeMode, viewModel::onThemeModeChange)
+                    ThemeOption(stringResource(R.string.settings_theme_system), ThemeMode.SYSTEM, state.themeMode, viewModel::onThemeModeChange)
+                    ThemeOption(stringResource(R.string.settings_theme_light), ThemeMode.LIGHT, state.themeMode, viewModel::onThemeModeChange)
+                    ThemeOption(stringResource(R.string.settings_theme_dark), ThemeMode.DARK, state.themeMode, viewModel::onThemeModeChange)
+                    ThemeOption(stringResource(R.string.settings_theme_auto), ThemeMode.AUTO, state.themeMode, viewModel::onThemeModeChange)
                 }
                 if (state.themeMode == ThemeMode.AUTO) {
                     Spacer(Modifier.height(8.dp))
                     HourStepper(
-                        label = "Oscuro desde",
+                        label = stringResource(R.string.settings_auto_dark_from),
                         hour = state.appearance.autoDarkStartHour,
                         onChange = viewModel::onAutoDarkStartChange,
                     )
                     HourStepper(
-                        label = "Claro desde",
+                        label = stringResource(R.string.settings_auto_light_from),
                         hour = state.appearance.autoLightStartHour,
                         onChange = viewModel::onAutoLightStartChange,
                     )
@@ -265,13 +267,13 @@ fun SettingsScreen(
                 Spacer(Modifier.height(16.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "Fondo",
+                        text = stringResource(R.string.settings_background),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f),
                     )
                     Text(
-                        text = state.appearance.background.label,
+                        text = state.appearance.background.displayLabel(),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary,
                     )
@@ -281,20 +283,20 @@ fun SettingsScreen(
                     options = AppBackground.entries,
                     selected = state.appearance.background,
                     color = { it.previewColor(dark) },
-                    label = { it.label },
+                    label = { it.displayLabel() },
                     onSelect = viewModel::onBackgroundChange,
                 )
 
                 Spacer(Modifier.height(16.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "Acento",
+                        text = stringResource(R.string.settings_accent),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f),
                     )
                     Text(
-                        text = state.appearance.accent.label,
+                        text = state.appearance.accent.displayLabel(),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary,
                     )
@@ -304,22 +306,53 @@ fun SettingsScreen(
                     options = AppAccent.entries,
                     selected = state.appearance.accent,
                     color = { it.previewColor(dark) },
-                    label = { it.label },
+                    label = { it.displayLabel() },
                     onSelect = viewModel::onAccentChange,
                 )
             }
 
-            SettingsGroup(
-                title = "Servidor",
-                expanded = expandedGroup == "Servidor",
-                onToggle = {
-                    expandedGroup = if (expandedGroup == "Servidor") null else "Servidor"
-                },
+            Spacer(Modifier.height(12.dp))
+            SettingsSection(
+                title = stringResource(R.string.settings_language),
+                icon = Icons.Filled.Translate,
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_language_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(10.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FilterChip(
+                        selected = appLanguage == AppLanguage.SYSTEM,
+                        onClick = { onAppLanguageChange(AppLanguage.SYSTEM) },
+                        label = { Text(stringResource(R.string.settings_language_system)) },
+                    )
+                    FilterChip(
+                        selected = appLanguage == AppLanguage.SPANISH,
+                        onClick = { onAppLanguageChange(AppLanguage.SPANISH) },
+                        label = { Text(stringResource(R.string.settings_language_spanish)) },
+                    )
+                    FilterChip(
+                        selected = appLanguage == AppLanguage.ENGLISH,
+                        onClick = { onAppLanguageChange(AppLanguage.ENGLISH) },
+                        label = { Text(stringResource(R.string.settings_language_english)) },
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            SettingsSection(
+                title = stringResource(R.string.settings_server),
+                icon = Icons.Filled.Dns,
             ) {
                 OutlinedTextField(
                     value = state.serverUrl,
                     onValueChange = viewModel::onServerUrlChange,
-                    label = { Text("URL de BookOrbit") },
+                    label = { Text(stringResource(R.string.settings_server_url)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                     modifier = Modifier.fillMaxWidth(),
@@ -330,7 +363,7 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Button(onClick = viewModel::saveServerUrl, enabled = !state.savingServer) {
-                        Text("Guardar")
+                        Text(stringResource(R.string.settings_save))
                     }
                     if (state.savingServer) {
                         CircularProgressIndicator(modifier = Modifier.size(20.dp))
@@ -345,12 +378,10 @@ fun SettingsScreen(
                 }
             }
 
-            SettingsGroup(
-                title = "Cuenta",
-                expanded = expandedGroup == "Cuenta",
-                onToggle = {
-                    expandedGroup = if (expandedGroup == "Cuenta") null else "Cuenta"
-                },
+            Spacer(Modifier.height(12.dp))
+            SettingsSection(
+                title = stringResource(R.string.settings_account),
+                icon = Icons.Filled.Person,
             ) {
                 OutlinedButton(
                     onClick = {
@@ -360,27 +391,12 @@ fun SettingsScreen(
                 ) {
                     Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null)
                     Spacer(Modifier.size(8.dp))
-                    Text("Cerrar sesión")
+                    Text(stringResource(R.string.settings_logout))
                 }
             }
 
-            SettingsGroup(
-                title = "Acerca de",
-                expanded = expandedGroup == "Acerca de",
-                onToggle = {
-                    expandedGroup = if (expandedGroup == "Acerca de") null else "Acerca de"
-                },
-            ) {
-                Text(
-                    text = "sofi-book 0.1.0",
-                    style = MaterialTheme.typography.titleSmall,
-                )
-                Text(
-                    text = "Lector multi-formato para BookOrbit: EPUB, PDF, CBZ, CBR y CB7.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            Spacer(Modifier.height(28.dp))
+            SettingsFooter()
         }
     }
 }
@@ -396,16 +412,11 @@ fun LoginGateLoading() {
 }
 
 @Composable
-private fun SettingsGroup(
+private fun SettingsSection(
     title: String,
-    expanded: Boolean,
-    onToggle: () -> Unit,
+    icon: ImageVector,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
-    val chevronRotation by animateFloatAsState(
-        targetValue = if (expanded) 180f else 0f,
-        label = "settings-chevron",
-    )
     Surface(
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -415,34 +426,59 @@ private fun SettingsGroup(
         ),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onToggle)
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.weight(1f),
-                )
-                Icon(
-                    imageVector = Icons.Filled.KeyboardArrowDown,
-                    contentDescription = if (expanded) "Contraer $title" else "Desplegar $title",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.rotate(chevronRotation),
                 )
             }
-            AnimatedVisibility(visible = expanded) {
-                Column(
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                    content = content,
-                )
-            }
+            Spacer(Modifier.height(14.dp))
+            content()
         }
+    }
+}
+
+@Composable
+private fun SettingsFooter() {
+    val context = LocalContext.current
+    val versionName = remember(context) {
+        runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        }.getOrNull().orEmpty()
+    }
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = stringResource(R.string.settings_version, versionName),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = stringResource(R.string.settings_about_description),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
@@ -451,7 +487,7 @@ private fun <T> SwatchRow(
     options: List<T>,
     selected: T,
     color: (T) -> Color,
-    label: (T) -> String,
+    label: @Composable (T) -> String,
     onSelect: (T) -> Unit,
 ) {
     Row(
@@ -461,6 +497,7 @@ private fun <T> SwatchRow(
     ) {
         options.forEach { option ->
             val isSelected = option == selected
+            val optionLabel = label(option)
             Box(
                 modifier = Modifier
                     .size(38.dp)
@@ -476,7 +513,7 @@ private fun <T> SwatchRow(
                         shape = CircleShape,
                     )
                     .clickable { onSelect(option) }
-                    .semantics { contentDescription = label(option) },
+                    .semantics { contentDescription = optionLabel },
             )
         }
     }
@@ -498,6 +535,7 @@ private fun ThemeOption(
 
 @Composable
 private fun HourStepper(label: String, hour: Int, onChange: (Int) -> Unit) {
+    val locale = LocalConfiguration.current.locales[0]
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
             text = label,
@@ -508,7 +546,7 @@ private fun HourStepper(label: String, hour: Int, onChange: (Int) -> Unit) {
             Text("−", style = MaterialTheme.typography.titleLarge)
         }
         Text(
-            text = "%02d:00".format(hour),
+            text = String.format(locale, "%02d:00", hour),
             style = MaterialTheme.typography.titleMedium,
             textAlign = TextAlign.Center,
             modifier = Modifier.width(64.dp),
@@ -518,3 +556,29 @@ private fun HourStepper(label: String, hour: Int, onChange: (Int) -> Unit) {
         }
     }
 }
+
+@Composable
+private fun AppBackground.displayLabel(): String = stringResource(
+    when (this) {
+        AppBackground.DEFAULT -> R.string.appearance_background_default
+        AppBackground.MIDNIGHT -> R.string.appearance_background_midnight
+        AppBackground.GRAPHITE -> R.string.appearance_background_graphite
+        AppBackground.FOREST -> R.string.appearance_background_forest
+        AppBackground.PLUM -> R.string.appearance_background_plum
+        AppBackground.SAND -> R.string.appearance_background_sand
+    },
+)
+
+@Composable
+private fun AppAccent.displayLabel(): String = stringResource(
+    when (this) {
+        AppAccent.DEFAULT -> R.string.appearance_accent_default
+        AppAccent.PERIWINKLE -> R.string.appearance_accent_periwinkle
+        AppAccent.NEON -> R.string.appearance_accent_neon
+        AppAccent.MINT -> R.string.appearance_accent_mint
+        AppAccent.ROSE -> R.string.appearance_accent_rose
+        AppAccent.AMBER -> R.string.appearance_accent_amber
+        AppAccent.SKY -> R.string.appearance_accent_sky
+    },
+)
+

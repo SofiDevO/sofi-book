@@ -5,6 +5,7 @@ import com.sofi.book.core.database.BookEntity
 import com.sofi.book.core.database.BookFileEntity
 import com.sofi.book.core.database.ReadingProgressEntity
 import com.sofi.book.core.database.UserStatsEntity
+import com.sofi.book.core.common.AppMessages
 import com.sofi.book.core.model.Achievement
 import com.sofi.book.core.model.AuthorSummary
 import com.sofi.book.core.model.Book
@@ -104,7 +105,7 @@ fun BookCardDto.toDomain(serverUrl: String): Book {
     return Book(
         id = id,
         libraryId = libraryId,
-        title = title?.ifBlank { null } ?: "Sin título",
+        title = title?.ifBlank { null } ?: AppMessages.text("Sin título", "Untitled"),
         subtitle = subtitle,
         authors = authors,
         seriesName = seriesName,
@@ -156,7 +157,7 @@ fun BookDto.toEntity(libraryId: Long?, serverUrl: String): BookEntity {
     return BookEntity(
         id = id,
         libraryId = libraryId ?: this.libraryId,
-        title = title.ifBlank { "Sin título" },
+        title = title.ifBlank { AppMessages.text("Sin título", "Untitled") },
         subtitle = subtitle,
         authors = authors.joinToString(AUTHORS_SEPARATOR),
         seriesName = seriesName,
@@ -238,7 +239,7 @@ fun ReadingProgress.toEntity(): ReadingProgressEntity = ReadingProgressEntity(
  */
 fun AchievementItemDto.toEntity(): AchievementEntity = AchievementEntity(
     id = key?.let { "achievement:$it".hashCode().toLong() } ?: id ?: name.hashCode().toLong(),
-    name = name.ifBlank { key ?: "Logro" },
+    name = name.ifBlank { key ?: AppMessages.text("Logro", "Achievement") },
     description = description,
     iconName = iconName,
     category = category,

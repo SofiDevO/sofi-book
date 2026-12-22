@@ -90,8 +90,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import kotlin.math.abs
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
@@ -155,6 +157,24 @@ fun ReaderScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val hazeState = rememberHazeState(blurEnabled = true)
+
+    val locale = LocalConfiguration.current.locales[0]
+    val percentFormatter = remember(locale) {
+        java.text.NumberFormat.getPercentInstance(locale).apply { maximumFractionDigits = 0 }
+    }
+    // Textos que se muestran desde callbacks fuera de Composición (HUD, selección).
+    val copiedLabel = stringResource(R.string.reader_copied)
+    val highlightedLabel = stringResource(R.string.reader_highlighted)
+    val savedRemoteLabel = stringResource(R.string.reader_saved_remote)
+    val saveFailedLabel = stringResource(R.string.reader_save_failed)
+    val brightnessLabel = stringResource(R.string.reader_brightness)
+    val fontSizeLabel = stringResource(R.string.reader_font_size)
+    val bookmarkLabel = stringResource(R.string.reader_bookmark)
+    val bookmarkAddedLabel = stringResource(R.string.reader_bookmark_added)
+    val bookmarkFailedLabel = stringResource(R.string.reader_bookmark_failed)
+    val caffeineLabel = stringResource(R.string.reader_caffeine)
+    val caffeineOnLabel = stringResource(R.string.reader_caffeine_on)
+    val caffeineOffLabel = stringResource(R.string.reader_caffeine_off)
 
     // HUD efímero con el valor que se está ajustando al arrastrar los bordes.
     var hudLabel by remember { mutableStateOf("") }
@@ -248,10 +268,10 @@ fun ReaderScreen(
                     clipboard?.setPrimaryClip(
                         ClipData.newPlainText("sofi-book", selection.text),
                     )
-                    showHud("Copiado", selection.text.take(28))
+                    showHud(copiedLabel, selection.text.take(28))
                 }
                 SelectionAction.HIGHLIGHT -> viewModel.saveHighlight(selection) { ok ->
-                    showHud("Subrayado", if (ok) "Guardado en BookOrbit" else "No se pudo guardar")
+                    showHud(highlightedLabel, if (ok) savedRemoteLabel else saveFailedLabel)
                 }
             }
         }
@@ -324,7 +344,7 @@ fun ReaderScreen(
         val engine = state.engine
 
         when {
-            state.loading -> LogoLoader(label = "Abriendo el libro…")
+            state.loading -> LogoLoader(label = stringResource(R.string.reader_opening))
             state.error != null -> ErrorState(
                 message = state.error.orEmpty(),
                 onRetry = onBack,
@@ -358,12 +378,12 @@ fun ReaderScreen(
                             onBrightnessDelta = { delta ->
                                 liveBrightness = (liveBrightness + delta).coerceIn(0.05f, 1f)
                                 viewModel.setBrightness(liveBrightness)
-                                showHud("Brillo", "${(liveBrightness * 100).roundToInt()}%")
+                                showHud(brightnessLabel, percentFormatter.format(liveBrightness))
                             },
                             onFontSizeDelta = { delta ->
                                 liveFontSize = (liveFontSize + delta).coerceIn(12f, 32f)
                                 viewModel.setFontSize(liveFontSize)
-                                showHud("Tamaño de letra", liveFontSize.roundToInt().toString())
+                                showHud(fontSizeLabel, liveFontSize.roundToInt().toString())
                             },
                             onHorizontalDragStart = if (curlEnabled) {
                                 { direction ->
@@ -437,7 +457,10 @@ fun ReaderScreen(
                             },
                             onBookmark = {
                                 viewModel.addBookmark { ok ->
-                                    showHud("Marcador", if (ok) "Añadido a BookOrbit" else "No se pudo añadir")
+                                    showHud(
+                                        bookmarkLabel,
+                                        if (ok) bookmarkAddedLabel else bookmarkFailedLabel,
+                                    )
                                 }
                             },
                             onToc = { viewModel.showToc(true) },
@@ -446,11 +469,11 @@ fun ReaderScreen(
                             onCaffeine = {
                                 viewModel.toggleCaffeine()
                                 showHud(
-                                    "Caffeine",
+                                    caffeineLabel,
                                     if (viewModel.state.value.keepScreenOn) {
-                                        "Activado"
+                                        caffeineOnLabel
                                     } else {
-                                        "Desactivado"
+                                        caffeineOffLabel
                                     },
                                 )
                             },
@@ -521,7 +544,10 @@ private fun ReaderTopBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Salir del lector")
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.reader_exit),
+                )
             }
             Text(
                 text = title,
@@ -531,7 +557,10 @@ private fun ReaderTopBar(
                 modifier = Modifier.weight(1f),
             )
             IconButton(onClick = onBookmark) {
-                Icon(Icons.Default.BookmarkAdd, contentDescription = "Añadir marcador")
+                Icon(
+                    Icons.Default.BookmarkAdd,
+                    contentDescription = stringResource(R.string.reader_add_bookmark),
+                )
             }
             IconButton(onClick = onCaffeine) {
                 Icon(
@@ -541,9 +570,9 @@ private fun ReaderTopBar(
                         Icons.Default.LocalCafe
                     },
                     contentDescription = if (caffeine) {
-                        "Caffeine activado: mantener pantalla encendida"
+                        stringResource(R.string.reader_caffeine_enabled)
                     } else {
-                        "Caffeine: mantener pantalla encendida"
+                        stringResource(R.string.reader_caffeine_disabled)
                     },
                     tint = if (caffeine) {
                         MaterialTheme.colorScheme.primary
@@ -553,10 +582,16 @@ private fun ReaderTopBar(
                 )
             }
             IconButton(onClick = onToc) {
-                Icon(Icons.AutoMirrored.Filled.List, contentDescription = "Índice")
+                Icon(
+                    Icons.AutoMirrored.Filled.List,
+                    contentDescription = stringResource(R.string.reader_toc),
+                )
             }
             IconButton(onClick = onSettings) {
-                Icon(Icons.Default.Settings, contentDescription = "Ajustes de lectura")
+                Icon(
+                    Icons.Default.Settings,
+                    contentDescription = stringResource(R.string.reader_settings),
+                )
             }
         }
     }
@@ -571,6 +606,10 @@ private fun ReaderBottomBar(
     modifier: Modifier = Modifier,
 ) {
     val fraction = progression.toFloat().coerceIn(0f, 1f)
+    val locale = LocalConfiguration.current.locales[0]
+    val percentFormatter = remember(locale) {
+        java.text.NumberFormat.getPercentInstance(locale).apply { maximumFractionDigits = 0 }
+    }
     Surface(
         modifier = modifier
             .navigationBarsPadding()
@@ -586,7 +625,7 @@ private fun ReaderBottomBar(
         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "Progreso",
+                    text = stringResource(R.string.reader_progress),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
@@ -597,7 +636,7 @@ private fun ReaderBottomBar(
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 ) {
                     Text(
-                        text = "${(fraction * 100).roundToInt()}%",
+                        text = percentFormatter.format(fraction),
                         style = MaterialTheme.typography.labelSmall,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                     )
@@ -606,7 +645,10 @@ private fun ReaderBottomBar(
             Spacer(Modifier.height(2.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onPrevious) {
-                    Icon(Icons.Default.ChevronLeft, contentDescription = "Página anterior")
+                    Icon(
+                        Icons.Default.ChevronLeft,
+                        contentDescription = stringResource(R.string.reader_previous_page),
+                    )
                 }
                 BrandSlider(
                     value = fraction,
@@ -614,7 +656,10 @@ private fun ReaderBottomBar(
                     modifier = Modifier.weight(1f),
                 )
                 IconButton(onClick = onNext) {
-                    Icon(Icons.Default.ChevronRight, contentDescription = "Página siguiente")
+                    Icon(
+                        Icons.Default.ChevronRight,
+                        contentDescription = stringResource(R.string.reader_next_page),
+                    )
                 }
             }
         }
@@ -671,7 +716,19 @@ private fun ReaderThemeOption(
         ReaderTheme.DRACULA -> Icons.Default.NightsStay
         ReaderTheme.ROSE_PINE -> Icons.Default.LocalFlorist
     }
-    val label = theme.label
+    val label = stringResource(
+        when (theme) {
+            ReaderTheme.LIGHT -> R.string.reader_theme_light
+            ReaderTheme.DARK -> R.string.reader_theme_dark
+            ReaderTheme.SEPIA -> R.string.reader_theme_sepia
+            ReaderTheme.OBSIDIAN -> R.string.reader_theme_obsidian
+            ReaderTheme.CATPPUCCIN -> R.string.reader_theme_catppuccin
+            ReaderTheme.NORD -> R.string.reader_theme_nord
+            ReaderTheme.GRUVBOX -> R.string.reader_theme_gruvbox
+            ReaderTheme.DRACULA -> R.string.reader_theme_dracula
+            ReaderTheme.ROSE_PINE -> R.string.reader_theme_rose_pine
+        },
+    )
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.clickable(onClick = onClick),
@@ -790,6 +847,7 @@ private fun ReaderSettingsPanel(
     hazeState: HazeState,
 ) {
     var draft by remember { mutableStateOf(settings) }
+    val locale = LocalConfiguration.current.locales[0]
     val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     val scope = rememberCoroutineScope()
     var dragOffset by remember { mutableStateOf(0f) }
@@ -876,7 +934,7 @@ private fun ReaderSettingsPanel(
                             .background(MaterialTheme.colorScheme.outlineVariant),
                     )
                     Spacer(Modifier.height(14.dp))
-                    Text("Ajustes de lectura", style = MaterialTheme.typography.titleLarge)
+                    Text(stringResource(R.string.reader_settings), style = MaterialTheme.typography.titleLarge)
                 }
 
                 Column(
@@ -886,7 +944,7 @@ private fun ReaderSettingsPanel(
                 ) {
                 Spacer(Modifier.height(16.dp))
 
-                Text("Tema", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.reader_theme), style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(10.dp))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(20.dp),
@@ -906,7 +964,7 @@ private fun ReaderSettingsPanel(
 
                 Spacer(Modifier.height(20.dp))
                 ReaderSettingSlider(
-                    title = "Tamaño de letra",
+                    title = stringResource(R.string.reader_font_size),
                     value = draft.fontSize,
                     valueText = "${draft.fontSize.roundToInt()}",
                     range = 12f..32f,
@@ -918,9 +976,9 @@ private fun ReaderSettingsPanel(
 
                 Spacer(Modifier.height(12.dp))
                 ReaderSettingSlider(
-                    title = "Interlineado",
+                    title = stringResource(R.string.reader_line_height),
                     value = draft.lineHeight,
-                    valueText = "%.1f".format(draft.lineHeight),
+                    valueText = String.format(locale, "%.1f", draft.lineHeight),
                     range = 1.2f..2.2f,
                     onChange = {
                         draft = draft.copy(lineHeight = it)
@@ -930,9 +988,9 @@ private fun ReaderSettingsPanel(
 
                 Spacer(Modifier.height(12.dp))
                 ReaderSettingSlider(
-                    title = "Márgenes",
+                    title = stringResource(R.string.reader_margins),
                     value = draft.margins,
-                    valueText = "%.1f".format(draft.margins),
+                    valueText = String.format(locale, "%.1f", draft.margins),
                     range = 0f..2f,
                     onChange = {
                         draft = draft.copy(margins = it)
@@ -955,9 +1013,12 @@ private fun ReaderSettingsPanel(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Animación al pasar página", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            text = "Page-curl en EPUB y deslizamiento en cómics al tocar o deslizar",
+                            stringResource(R.string.reader_page_animation),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Text(
+                            text = stringResource(R.string.reader_page_animation_description),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -987,13 +1048,13 @@ private fun TocSheet(
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.padding(horizontal = 8.dp)) {
             Text(
-                text = "Índice",
+                text = stringResource(R.string.reader_toc_title),
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
             if (entries.isEmpty()) {
                 Text(
-                    text = "Este libro no incluye índice.",
+                    text = stringResource(R.string.reader_toc_empty),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(16.dp),

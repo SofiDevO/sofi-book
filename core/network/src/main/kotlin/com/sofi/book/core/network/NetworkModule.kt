@@ -33,6 +33,7 @@ object NetworkModule {
     @Singleton
     fun provideOkHttpClient(
         authInterceptor: AuthInterceptor,
+        acceptLanguageInterceptor: AcceptLanguageInterceptor,
         tokenAuthenticator: TokenAuthenticator,
         cookieJar: CookieJar,
     ): OkHttpClient {
@@ -42,6 +43,7 @@ object NetworkModule {
         return OkHttpClient.Builder()
             .cookieJar(cookieJar)
             .addInterceptor(authInterceptor)
+            .addInterceptor(acceptLanguageInterceptor)
             .authenticator(tokenAuthenticator)
             .addInterceptor(logging)
             .connectTimeout(30, TimeUnit.SECONDS)

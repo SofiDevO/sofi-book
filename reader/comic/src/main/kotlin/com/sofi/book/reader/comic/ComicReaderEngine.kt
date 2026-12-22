@@ -31,6 +31,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
 import com.davemorrissey.labs.subscaleview.ImageSource
 import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
@@ -180,7 +181,7 @@ class ComicReaderSession(
     fun Content(modifier: Modifier) {
         if (store.pageCount == 0) {
             Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Este cómic no contiene páginas legibles.")
+                Text(stringResource(R.string.comic_no_pages))
             }
             return
         }

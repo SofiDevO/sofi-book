@@ -34,6 +34,10 @@ class LogoutUseCase @Inject constructor(private val repository: AuthRepository) 
     suspend operator fun invoke() = repository.logout()
 }
 
+class GetCurrentUserUseCase @Inject constructor(private val repository: AuthRepository) {
+    suspend operator fun invoke(): AppResult<User> = repository.currentUser()
+}
+
 class ObserveSessionUseCase @Inject constructor(private val repository: AuthRepository) {
     operator fun invoke(): Flow<Boolean> = repository.observeSession()
 }

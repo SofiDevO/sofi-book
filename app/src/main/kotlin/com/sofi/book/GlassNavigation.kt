@@ -34,16 +34,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.annotation.StringRes
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
 
 internal data class BottomTab(
-    val label: String,
+    @StringRes val label: Int,
     val route: String,
     val icon: ImageVector,
 )
@@ -233,7 +235,7 @@ private fun GlassNavItem(
             )
             Spacer(Modifier.height(3.dp))
             Text(
-                text = tab.label,
+                text = stringResource(tab.label),
                 color = contentColor,
                 fontSize = 10.sp,
                 lineHeight = 12.sp,

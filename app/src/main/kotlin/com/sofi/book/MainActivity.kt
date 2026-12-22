@@ -2,7 +2,9 @@ package com.sofi.book
 
 import android.os.Bundle
 import android.app.Activity
-import androidx.fragment.app.FragmentActivity
+import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
@@ -45,7 +47,9 @@ import androidx.compose.material3.MaterialTheme
 import com.sofi.book.core.domain.ObserveAppearanceUseCase
 import com.sofi.book.core.domain.ObserveSessionUseCase
 import com.sofi.book.core.domain.ObserveThemeModeUseCase
+import com.sofi.book.core.common.AppMessages
 import com.sofi.book.core.model.AppAppearance
+import com.sofi.book.core.model.AppLanguage
 import com.sofi.book.core.model.ThemeMode
 import com.sofi.book.core.sync.SyncScheduler
 import com.sofi.book.feature.dashboard.DashboardScreen
@@ -112,11 +116,12 @@ class AppViewModel @Inject constructor(
 }
 
 @AndroidEntryPoint
-class MainActivity : FragmentActivity() {
+class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        AppMessages.language = currentAppLanguage().languageTag()
         setContent {
             SofiBookApp()
         }
@@ -176,11 +181,11 @@ private fun SofiBookNavHost() {
 
     val tabs = remember {
         listOf(
-            BottomTab("Inicio", HOME_ROUTE, Icons.Rounded.Home),
-            BottomTab("Biblioteca", LIBRARY_ROUTE, Icons.Rounded.MenuBook),
-            BottomTab("Descargas", DOWNLOADS_ROUTE, Icons.Rounded.Download),
-            BottomTab("Progreso", STATS_ROUTE, Icons.Rounded.EmojiEvents),
-            BottomTab("Ajustes", SETTINGS_ROUTE, Icons.Rounded.Settings),
+            BottomTab(R.string.nav_home, HOME_ROUTE, Icons.Rounded.Home),
+            BottomTab(R.string.nav_library, LIBRARY_ROUTE, Icons.Rounded.MenuBook),
+            BottomTab(R.string.nav_downloads, DOWNLOADS_ROUTE, Icons.Rounded.Download),
+            BottomTab(R.string.nav_progress, STATS_ROUTE, Icons.Rounded.EmojiEvents),
+            BottomTab(R.string.nav_settings, SETTINGS_ROUTE, Icons.Rounded.Settings),
         )
     }
 
@@ -224,7 +229,14 @@ private fun SofiBookNavHost() {
             }
             composable(STATS_ROUTE) { StatsScreen() }
             composable(SETTINGS_ROUTE) {
-                SettingsScreen(onLoggedOut = {})
+                SettingsScreen(
+                    onLoggedOut = {},
+                    appLanguage = currentAppLanguage(),
+                    onAppLanguageChange = { language ->
+                        AppMessages.language = language.languageTag()
+                        AppCompatDelegate.setApplicationLocales(language.toLocaleList())
+                    },
+                )
             }
         }
 
@@ -262,4 +274,30 @@ private fun isNightHour(hour: Int, darkStart: Int, lightStart: Int): Boolean? = 
     darkStart == lightStart -> null
     darkStart > lightStart -> hour >= darkStart || hour < lightStart
     else -> hour in darkStart until lightStart
+}
+
+/** Idioma efectivo elegido en la app (vacío = seguir al sistema). */
+private fun currentAppLanguage(): AppLanguage {
+    val locales = AppCompatDelegate.getApplicationLocales()
+    return when {
+        locales.isEmpty -> AppLanguage.SYSTEM
+        locales[0]?.language == "es" -> AppLanguage.SPANISH
+        else -> AppLanguage.ENGLISH
+    }
+}
+
+/**
+ * Etiqueta de idioma para los mensajes fuera de Compose: el idioma fijado en
+ * la app o, si es «Sistema», el del dispositivo.
+ */
+private fun AppLanguage.languageTag(): String = when (this) {
+    AppLanguage.SYSTEM -> java.util.Locale.getDefault().language
+    AppLanguage.SPANISH -> "es"
+    AppLanguage.ENGLISH -> "en"
+}
+
+private fun AppLanguage.toLocaleList(): LocaleListCompat = when (this) {
+    AppLanguage.SYSTEM -> LocaleListCompat.getEmptyLocaleList()
+    AppLanguage.SPANISH -> LocaleListCompat.forLanguageTags("es")
+    AppLanguage.ENGLISH -> LocaleListCompat.forLanguageTags("en")
 }

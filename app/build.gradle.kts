@@ -23,8 +23,8 @@ android {
         applicationId = "com.sofi.book"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.0.4"
+        versionCode = 6
+        versionName = "1.1.0"
 
         ndk {
             // PDFium trae librerías para todas las ABI; nos quedamos con las
@@ -102,6 +102,7 @@ dependencies {
     implementation(project(":feature:stats"))
 
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.appcompat)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)

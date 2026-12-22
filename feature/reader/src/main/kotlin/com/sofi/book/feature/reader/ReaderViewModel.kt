@@ -3,6 +3,7 @@ package com.sofi.book.feature.reader
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.sofi.book.core.common.AppMessages
 import com.sofi.book.core.common.AppResult
 import com.sofi.book.core.common.userMessage
 import com.sofi.book.core.domain.CreateBookmarkUseCase
@@ -144,7 +145,13 @@ class ReaderViewModel @Inject constructor(
             val engine = registry.engineFor(format)
             if (engine == null) {
                 _state.update {
-                    it.copy(loading = false, error = "No hay motor para el formato ${format.name}.")
+                    it.copy(
+                        loading = false,
+                        error = AppMessages.text(
+                            es = "No hay motor para el formato ${format.name}.",
+                            en = "No reader engine for format ${format.name}.",
+                        ),
+                    )
                 }
                 return
             }
@@ -188,7 +195,15 @@ class ReaderViewModel @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            _state.update { it.copy(loading = false, error = e.message ?: "Error al abrir el libro") }
+            _state.update {
+                it.copy(
+                    loading = false,
+                    error = e.message ?: AppMessages.text(
+                        "Error al abrir el libro",
+                        "Error opening the book",
+                    ),
+                )
+            }
         }
     }
 
@@ -254,7 +269,10 @@ class ReaderViewModel @Inject constructor(
                 bookId = bookId,
                 fileId = fileId,
                 locator = locator.toBookOrbitPosition(),
-                title = locator.title ?: "Página ${locator.position ?: 1}",
+                title = locator.title ?: AppMessages.text(
+                    "Página ${locator.position ?: 1}",
+                    "Page ${locator.position ?: 1}",
+                ),
             )
             onResult(result is AppResult.Success)
         }

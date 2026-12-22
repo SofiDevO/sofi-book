@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -84,12 +85,12 @@ fun DownloadsScreen(
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = { TopAppBar(title = { Text("Descargas") }) },
+        topBar = { TopAppBar(title = { Text(stringResource(R.string.downloads_title)) }) },
     ) { padding ->
         if (state.books.isEmpty()) {
             EmptyState(
-                title = "Nada guardado",
-                message = "Descarga un libro desde su ficha para leerlo sin conexión.",
+                title = stringResource(R.string.downloads_empty_title),
+                message = stringResource(R.string.downloads_empty_message),
                 modifier = Modifier.padding(padding).padding(bottom = 88.dp),
                 icon = Icons.Default.CloudOff,
             )
@@ -113,7 +114,7 @@ fun DownloadsScreen(
                         IconButton(onClick = { viewModel.remove(book) }) {
                             Icon(
                                 imageVector = Icons.Default.Delete,
-                                contentDescription = "Eliminar descarga",
+                                contentDescription = stringResource(R.string.downloads_delete),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(20.dp),
                             )

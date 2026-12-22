@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.Flow
 interface AuthRepository {
     fun observeSession(): Flow<Boolean>
     suspend fun login(serverUrl: String, username: String, password: String): AppResult<User>
+    suspend fun currentUser(): AppResult<User>
     suspend fun logout()
     suspend fun refreshSession(): AppResult<Unit>
 }

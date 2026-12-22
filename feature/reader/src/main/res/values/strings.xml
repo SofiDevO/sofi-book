@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reader_opening">Abriendo el libro…</string>
+    <string name="reader_copied">Copiado</string>
+    <string name="reader_highlighted">Subrayado</string>
+    <string name="reader_saved_remote">Guardado en BookOrbit</string>
+    <string name="reader_save_failed">No se pudo guardar</string>
+    <string name="reader_brightness">Brillo</string>
+    <string name="reader_font_size">Tamaño de letra</string>
+    <string name="reader_bookmark">Marcador</string>
+    <string name="reader_bookmark_added">Añadido a BookOrbit</string>
+    <string name="reader_bookmark_failed">No se pudo añadir</string>
+    <string name="reader_caffeine">Cafeína</string>
+    <string name="reader_caffeine_on">Activado</string>
+    <string name="reader_caffeine_off">Desactivado</string>
+    <string name="reader_exit">Salir del lector</string>
+    <string name="reader_add_bookmark">Añadir marcador</string>
+    <string name="reader_caffeine_enabled">Cafeína activada: mantener pantalla encendida</string>
+    <string name="reader_caffeine_disabled">Cafeína: mantener pantalla encendida</string>
+    <string name="reader_toc">Índice</string>
+    <string name="reader_settings">Ajustes de lectura</string>
+    <string name="reader_progress">Progreso</string>
+    <string name="reader_previous_page">Página anterior</string>
+    <string name="reader_next_page">Página siguiente</string>
+
+    <string name="reader_theme">Tema</string>
+    <string name="reader_line_height">Interlineado</string>
+    <string name="reader_margins">Márgenes</string>
+    <string name="reader_page_animation">Animación al pasar página</string>
+    <string name="reader_page_animation_description">Page-curl en EPUB y deslizamiento en cómics al tocar o deslizar</string>
+    <string name="reader_toc_title">Índice</string>
+    <string name="reader_toc_empty">Este libro no incluye índice.</string>
+
+    <string name="reader_theme_light">Claro</string>
+    <string name="reader_theme_dark">Oscuro</string>
+    <string name="reader_theme_sepia">Sepia</string>
+    <string name="reader_theme_obsidian">Obsidian</string>
+    <string name="reader_theme_catppuccin">Catppuccin</string>
+    <string name="reader_theme_nord">Nord</string>
+    <string name="reader_theme_gruvbox">Gruvbox</string>
+    <string name="reader_theme_dracula">Dracula</string>
+    <string name="reader_theme_rose_pine">Rosé Pine</string>
+</resources>

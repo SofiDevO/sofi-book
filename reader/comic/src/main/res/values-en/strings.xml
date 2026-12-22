@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="comic_no_pages">This comic has no readable pages.</string>
+</resources>

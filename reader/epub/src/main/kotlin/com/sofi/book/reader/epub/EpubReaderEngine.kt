@@ -86,10 +86,20 @@ class EpubReaderEngine @Inject constructor(
                 val source = patchEpub(request.file, context.cacheDir)
                 val asset = assetRetriever.retrieve(source.toUrl())
                     .getOrNull()
-                    ?: error("No se pudo abrir el archivo EPUB")
+                    ?: error(
+                        com.sofi.book.core.common.AppMessages.text(
+                            "No se pudo abrir el archivo EPUB",
+                            "Couldn't open the EPUB file",
+                        ),
+                    )
                 val publication = opener.open(asset, allowUserInteraction = false)
                     .getOrNull()
-                    ?: error("No se pudo leer la publicación EPUB")
+                    ?: error(
+                        com.sofi.book.core.common.AppMessages.text(
+                            "No se pudo leer la publicación EPUB",
+                            "Couldn't read the EPUB publication",
+                        ),
+                    )
                 val positions = publication.positions()
                 EpubReaderSession(publication, positions, request)
             }.fold(

@@ -34,7 +34,12 @@ object ComicArchives {
         MediaType.CBZ -> ZipComicArchive(file)
         MediaType.CB7 -> SevenZComicArchive(file)
         MediaType.CBR -> RarComicArchive(file)
-        else -> error("Formato de cómic no soportado: $format")
+        else -> error(
+            com.sofi.book.core.common.AppMessages.text(
+                "Formato de cómic no soportado: $format",
+                "Unsupported comic format: $format",
+            ),
+        )
     }
 
     private fun detect(file: File): MediaType? = runCatching {

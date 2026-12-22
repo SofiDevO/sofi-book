@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="library_title">Biblioteca</string>
+    <string name="library_explore">Explorar</string>
+    <string name="library_refresh">Actualizar</string>
+    <string name="library_search_placeholder">Buscar título o autor</string>
+    <string name="library_empty_title">Sin libros todavía</string>
+    <string name="library_empty_message">Descarga la biblioteca desde BookOrbit o añade libros al servidor.</string>
+    <string name="library_no_matches">No hay coincidencias para «%1$s».</string>
+    <string name="library_retry">Reintentar</string>
+    <string name="library_all_libraries">Todas · %1$d</string>
+    <string name="library_open">Abrir</string>
+
+    <string name="library_book_fallback">Libro</string>
+    <string name="library_back">Volver</string>
+    <string name="library_load_error">No se pudo cargar el libro</string>
+    <string name="library_progress">Progreso %1$s</string>
+    <string name="library_file">Archivo</string>
+    <string name="library_primary_suffix"> · principal</string>
+    <string name="library_synopsis">Sinopsis</string>
+    <string name="library_show_less">Mostrar menos</string>
+    <string name="library_show_more">Mostrar más</string>
+    <string name="library_read">Leer</string>
+    <string name="library_delete_download">Borrar descarga</string>
+    <string name="library_offline_available">Disponible sin conexión</string>
+    <string name="library_similar_books">Libros similares</string>
+
+    <string name="library_your_reading">Tu lectura</string>
+    <string name="library_page">Página</string>
+    <string name="library_last_read">Última lectura</string>
+    <string name="library_not_started">Sin empezar</string>
+    <string name="library_format">Formato</string>
+    <plurals name="library_files_count">
+        <item quantity="one">%1$s · %2$d archivo</item>
+        <item quantity="other">%1$s · %2$d archivos</item>
+    </plurals>
+    <string name="library_size">Tamaño</string>
+    <string name="library_size_mb">%1$s MB</string>
+    <string name="library_server_progress">Progreso en servidor</string>
+    <string name="library_server_progress_value">%1$s · %2$s</string>
+</resources>

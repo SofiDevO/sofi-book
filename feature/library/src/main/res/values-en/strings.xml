@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="library_title">Library</string>
+    <string name="library_explore">Explore</string>
+    <string name="library_refresh">Refresh</string>
+    <string name="library_search_placeholder">Search title or author</string>
+    <string name="library_empty_title">No books yet</string>
+    <string name="library_empty_message">Download your library from BookOrbit or add books to the server.</string>
+    <string name="library_no_matches">No matches for “%1$s”.</string>
+    <string name="library_retry">Try again</string>
+    <string name="library_all_libraries">All · %1$d</string>
+    <string name="library_open">Open</string>
+
+    <string name="library_book_fallback">Book</string>
+    <string name="library_back">Back</string>
+    <string name="library_load_error">Couldn’t load the book</string>
+    <string name="library_progress">Progress %1$s</string>
+    <string name="library_file">File</string>
+    <string name="library_primary_suffix"> · primary</string>
+    <string name="library_synopsis">Synopsis</string>
+    <string name="library_show_less">Show less</string>
+    <string name="library_show_more">Show more</string>
+    <string name="library_read">Read</string>
+    <string name="library_delete_download">Delete download</string>
+    <string name="library_offline_available">Available offline</string>
+    <string name="library_similar_books">Similar books</string>
+
+    <string name="library_your_reading">Your reading</string>
+    <string name="library_page">Page</string>
+    <string name="library_last_read">Last read</string>
+    <string name="library_not_started">Not started</string>
+    <string name="library_format">Format</string>
+    <plurals name="library_files_count">
+        <item quantity="one">%1$s · %2$d file</item>
+        <item quantity="other">%1$s · %2$d files</item>
+    </plurals>
+    <string name="library_size">Size</string>
+    <string name="library_size_mb">%1$s MB</string>
+    <string name="library_server_progress">Server progress</string>
+    <string name="library_server_progress_value">%1$s · %2$s</string>
+</resources>

@@ -72,10 +72,20 @@ class PdfReaderEngine @Inject constructor(
                 )
                 val asset = assetRetriever.retrieve(request.file.toUrl())
                     .getOrNull()
-                    ?: error("No se pudo abrir el archivo PDF")
+                    ?: error(
+                        com.sofi.book.core.common.AppMessages.text(
+                            "No se pudo abrir el archivo PDF",
+                            "Couldn't open the PDF file",
+                        ),
+                    )
                 val publication = opener.open(asset, allowUserInteraction = false)
                     .getOrNull()
-                    ?: error("No se pudo leer la publicación PDF")
+                    ?: error(
+                        com.sofi.book.core.common.AppMessages.text(
+                            "No se pudo leer la publicación PDF",
+                            "Couldn't read the PDF publication",
+                        ),
+                    )
                 val positions = publication.positions()
                 PdfReaderSession(publication, positions, request)
             }.fold(

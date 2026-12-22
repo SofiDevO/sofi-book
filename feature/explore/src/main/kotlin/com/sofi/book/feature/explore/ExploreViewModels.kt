@@ -32,9 +32,11 @@ enum class ExploreFilter { ALL, ALPHABETICAL, NUMERIC, RECENT }
 data class ExploreEntry(
     val id: Long,
     val name: String,
-    val subtitle: String?,
     val bookCount: Int,
     val lastAddedAt: String?,
+    val authorsLine: String? = null,
+    val libraryCount: Int? = null,
+    val isPeriodical: Boolean = false,
 )
 
 data class ExploreUiState(
@@ -52,30 +54,33 @@ data class ExploreUiState(
         get() {
             val base = when (category) {
                 CATEGORY_AUTHORS -> authors.map {
-                    ExploreEntry(it.id, it.name, "${it.bookCount} libros", it.bookCount, it.lastAddedAt)
+                    ExploreEntry(it.id, it.name, it.bookCount, it.lastAddedAt)
                 }
                 CATEGORY_SERIES -> series.filter { !it.isPeriodical }.map {
                     ExploreEntry(
                         id = it.id,
                         name = it.name,
-                        subtitle = listOfNotNull(
-                            it.authors.joinToString(", ").ifBlank { null },
-                            "${it.bookCount} libros",
-                        ).joinToString(" · "),
                         bookCount = it.bookCount,
                         lastAddedAt = it.lastAddedAt,
+                        authorsLine = it.authors.joinToString(", ").ifBlank { null },
                     )
                 }
                 CATEGORY_MAGAZINES -> series.filter { it.isPeriodical }.map {
-                    ExploreEntry(it.id, it.name, "${it.bookCount} números", it.bookCount, it.lastAddedAt)
+                    ExploreEntry(
+                        id = it.id,
+                        name = it.name,
+                        bookCount = it.bookCount,
+                        lastAddedAt = it.lastAddedAt,
+                        isPeriodical = true,
+                    )
                 }
                 else -> genres.map {
                     ExploreEntry(
                         id = it.id,
                         name = it.name,
-                        subtitle = "${it.bookCount} libros · ${it.libraryCount} bibliotecas",
                         bookCount = it.bookCount,
                         lastAddedAt = it.lastAddedAt,
+                        libraryCount = it.libraryCount,
                     )
                 }
             }

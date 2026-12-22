@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dashboard_title">Inicio</string>
+    <string name="dashboard_preparing">Preparando tu biblioteca…</string>
+    <string name="dashboard_load_error">No se pudo cargar el inicio</string>
+    <string name="dashboard_offline">Sin conexión · mostrando datos guardados</string>
+    <string name="dashboard_refresh">Recargar</string>
+    <string name="dashboard_greeting_morning">Buenos días</string>
+    <string name="dashboard_greeting_afternoon">Buenas tardes</string>
+    <string name="dashboard_greeting_evening">Buenas noches</string>
+    <string name="dashboard_greeting_named">%1$s, %2$s</string>
+
+    <string name="dashboard_counter_authors">Autores</string>
+    <string name="dashboard_counter_series">Series</string>
+    <string name="dashboard_counter_magazines">Revistas</string>
+    <string name="dashboard_counter_genres">Géneros</string>
+    <string name="dashboard_libraries">Bibliotecas</string>
+
+    <string name="dashboard_shelf_recently_added">Añadidos recientemente</string>
+    <string name="dashboard_shelf_continue_reading">Continúa leyendo</string>
+    <string name="dashboard_shelf_continue_listening">Continúa escuchando</string>
+    <string name="dashboard_shelf_up_next">A continuación en tus series</string>
+    <string name="dashboard_shelf_want_to_read">Quieres leer</string>
+    <string name="dashboard_shelf_random">Descubre</string>
+
+    <string name="dashboard_goal_title">Meta de lectura %1$d</string>
+    <string name="dashboard_goal_progress">%1$d de %2$s libros</string>
+    <string name="dashboard_goal_none">Sin meta</string>
+    <string name="dashboard_percent">%1$d%%</string>
+
+    <string name="dashboard_streak_title">Racha</string>
+    <plurals name="dashboard_streak_best">
+        <item quantity="one">Mejor: %d día</item>
+        <item quantity="other">Mejor: %d días</item>
+    </plurals>
+    <plurals name="dashboard_streak_current">
+        <item quantity="one">%d día seguido</item>
+        <item quantity="other">%d días seguidos</item>
+    </plurals>
+    <string name="dashboard_streak_today_counted">Hoy cuenta</string>
+    <string name="dashboard_streak_today_pending">Hoy aún no</string>
+    <plurals name="dashboard_streak_reading_days">
+        <item quantity="one">%d día de lectura</item>
+        <item quantity="other">%d días de lectura</item>
+    </plurals>
+    <string name="dashboard_streak_less">Menos</string>
+    <string name="dashboard_streak_more">Más</string>
+
+    <string name="dashboard_challenge_completed"> · completado</string>
+    <string name="dashboard_dna">ADN lector</string>
+    <string name="dashboard_diversity">Diversidad lectora</string>
+    <string name="dashboard_genres">Géneros</string>
+    <string name="dashboard_authors">Autores</string>
+    <string name="dashboard_era">Época</string>
+    <string name="dashboard_language">Idioma</string>
+    <string name="dashboard_rhythm">Ritmo de lectura</string>
+    <string name="dashboard_rhythm_summary">%1$d%% de constancia · %2$d/%3$d días activos</string>
+    <string name="dashboard_year_projection">Proyección anual</string>
+    <string name="dashboard_books">Libros</string>
+    <string name="dashboard_pages">Páginas</string>
+    <string name="dashboard_hours">Horas</string>
+    <string name="dashboard_year_projection_summary">%1$d completados este año · %2$d días restantes</string>
+    <string name="dashboard_year_projection_trend"> · tendencia %1$s</string>
+    <string name="dashboard_your_library">Tu biblioteca</string>
+    <string name="dashboard_series">Series</string>
+    <string name="dashboard_library_summary">%1$s · %2$d añadidos este año</string>
+    <string name="dashboard_quote_of_day">Cita del día</string>
+    <string name="dashboard_quote">«%1$s»</string>
+    <string name="dashboard_neglected_gems">Joyas olvidadas</string>
+    <string name="dashboard_book_number">Libro #%1$d</string>
+    <string name="dashboard_waiting_days">%1$d d</string>
+    <string name="dashboard_long_wait">Te espera desde hace tiempo</string>
+    <plurals name="dashboard_days_unopened">
+        <item quantity="one">%d día sin abrir</item>
+        <item quantity="other">%d días sin abrir</item>
+    </plurals>
+    <plurals name="dashboard_page_count">
+        <item quantity="one"> · %d página</item>
+        <item quantity="other"> · %d páginas</item>
+    </plurals>
+    <string name="dashboard_empty_title">Nada por aquí todavía</string>
+    <string name="dashboard_empty_message">Añade libros a tu biblioteca de BookOrbit y vuelve a cargar.</string>
+</resources>

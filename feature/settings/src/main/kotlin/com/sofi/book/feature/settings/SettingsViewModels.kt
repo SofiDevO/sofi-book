@@ -2,6 +2,7 @@ package com.sofi.book.feature.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.sofi.book.core.common.AppMessages
 import com.sofi.book.core.common.AppResult
 import com.sofi.book.core.common.userMessage
 import com.sofi.book.core.domain.LoginUseCase
@@ -63,11 +64,25 @@ class LoginViewModel @Inject constructor(
     fun submit() {
         val current = _state.value
         if (current.serverUrl.isBlank()) {
-            _state.update { it.copy(error = "Introduce la URL del servidor") }
+            _state.update {
+                it.copy(
+                    error = AppMessages.text(
+                        es = "Introduce la URL del servidor",
+                        en = "Enter the server URL",
+                    ),
+                )
+            }
             return
         }
         if (current.username.isBlank() || current.password.isBlank()) {
-            _state.update { it.copy(error = "Introduce usuario y contraseña") }
+            _state.update {
+                it.copy(
+                    error = AppMessages.text(
+                        es = "Introduce usuario y contraseña",
+                        en = "Enter your username and password",
+                    ),
+                )
+            }
             return
         }
         viewModelScope.launch {
@@ -150,13 +165,28 @@ class SettingsViewModel @Inject constructor(
 
     fun saveServerUrl() {
         if (_state.value.serverUrl.isBlank()) {
-            _state.update { it.copy(message = "Introduce la URL del servidor") }
+            _state.update {
+                it.copy(
+                    message = AppMessages.text(
+                        es = "Introduce la URL del servidor",
+                        en = "Enter the server URL",
+                    ),
+                )
+            }
             return
         }
         viewModelScope.launch {
             _state.update { it.copy(savingServer = true, message = null) }
             setServerUrl(_state.value.serverUrl)
-            _state.update { it.copy(savingServer = false, message = "Servidor guardado") }
+            _state.update {
+                it.copy(
+                    savingServer = false,
+                    message = AppMessages.text(
+                        es = "Servidor guardado",
+                        en = "Server saved",
+                    ),
+                )
+            }
         }
     }
 
