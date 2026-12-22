@@ -8,15 +8,18 @@ import com.sofi.book.core.common.userMessage
 import com.sofi.book.core.domain.LoginUseCase
 import com.sofi.book.core.domain.LogoutUseCase
 import com.sofi.book.core.domain.ObserveAppearanceUseCase
+import com.sofi.book.core.domain.ObserveLibrariesUseCase
 import com.sofi.book.core.domain.ObserveServerUrlUseCase
 import com.sofi.book.core.domain.ObserveSessionUseCase
 import com.sofi.book.core.domain.ObserveThemeModeUseCase
+import com.sofi.book.core.domain.ScanLibraryUseCase
 import com.sofi.book.core.domain.SetAppearanceUseCase
 import com.sofi.book.core.domain.SetServerUrlUseCase
 import com.sofi.book.core.domain.SetThemeModeUseCase
 import com.sofi.book.core.model.AppAccent
 import com.sofi.book.core.model.AppAppearance
 import com.sofi.book.core.model.AppBackground
+import com.sofi.book.core.model.Library
 import com.sofi.book.core.model.ThemeMode
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -103,6 +106,9 @@ data class SettingsUiState(
     val message: String? = null,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val appearance: AppAppearance = AppAppearance(),
+    val libraries: List<Library> = emptyList(),
+    val scanningLibraryId: Long? = null,
+    val scanMessage: String? = null,
 )
 
 @HiltViewModel
@@ -113,6 +119,8 @@ class SettingsViewModel @Inject constructor(
     private val setThemeMode: SetThemeModeUseCase,
     observeAppearance: ObserveAppearanceUseCase,
     private val setAppearance: SetAppearanceUseCase,
+    observeLibraries: ObserveLibrariesUseCase,
+    private val scanLibraryUseCase: ScanLibraryUseCase,
     private val logout: LogoutUseCase,
 ) : ViewModel() {
 
@@ -129,6 +137,11 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             observeAppearance().collect { appearance ->
                 _state.update { it.copy(appearance = appearance) }
+            }
+        }
+        viewModelScope.launch {
+            observeLibraries().collect { libraries ->
+                _state.update { it.copy(libraries = libraries) }
             }
         }
     }
@@ -192,6 +205,28 @@ class SettingsViewModel @Inject constructor(
 
     fun logout() {
         viewModelScope.launch { logout() }
+    }
+
+    /** Pide al servidor que escanee una biblioteca concreta. */
+    fun scanLibrary(libraryId: Long) {
+        if (_state.value.scanningLibraryId != null) return
+        viewModelScope.launch {
+            _state.update { it.copy(scanningLibraryId = libraryId, scanMessage = null) }
+            when (val result = scanLibraryUseCase(libraryId)) {
+                is AppResult.Success -> _state.update {
+                    it.copy(
+                        scanningLibraryId = null,
+                        scanMessage = AppMessages.text("Escaneo iniciado", "Scan started"),
+                    )
+                }
+                is AppResult.Failure -> _state.update {
+                    it.copy(
+                        scanningLibraryId = null,
+                        scanMessage = result.error.userMessage(),
+                    )
+                }
+            }
+        }
     }
 
     fun clearMessage() = _state.update { it.copy(message = null) }

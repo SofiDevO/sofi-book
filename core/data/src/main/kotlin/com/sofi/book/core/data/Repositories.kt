@@ -43,6 +43,7 @@ import com.sofi.book.core.model.LongWaitSummary
 import com.sofi.book.core.model.MediaType
 import com.sofi.book.core.model.MonthlyChallengeSummary
 import com.sofi.book.core.model.NeglectedGemSummary
+import com.sofi.book.core.model.ReadStatus
 import com.sofi.book.core.model.ReadingDnaSummary
 import com.sofi.book.core.model.ReadingGoalSummary
 import com.sofi.book.core.model.ReadingProgress
@@ -73,11 +74,14 @@ import com.sofi.book.core.network.LongWaitDto
 import com.sofi.book.core.network.MonthlyChallengeDto
 import com.sofi.book.core.network.NeglectedGemsDto
 import com.sofi.book.core.network.PaginationDto
+import com.sofi.book.core.network.PersonalRatingRequest
 import com.sofi.book.core.network.ReadingDnaDto
 import com.sofi.book.core.network.ReadingGoalDto
 import com.sofi.book.core.network.ReadingRhythmDto
 import com.sofi.book.core.network.ReadingSessionRequest
 import com.sofi.book.core.network.ReadingStreakDto
+import com.sofi.book.core.network.SetReadStatusRequest
+import com.sofi.book.core.network.UpdateUserSettingsRequest
 import com.sofi.book.core.network.SaveProgressRequest
 import com.sofi.book.core.network.SessionStore
 import com.sofi.book.core.network.YearProjectionDto
@@ -100,6 +104,8 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
@@ -161,6 +167,22 @@ class AuthRepositoryImpl @Inject constructor(
             Unit
         }
     }
+
+    override suspend fun setReadingGoal(goalBooks: Int?): AppResult<Unit> =
+        withContext(dispatchers.io) {
+            safeCall {
+                apiProvider.api().updateUserSettings(
+                    UpdateUserSettingsRequest(
+                        settings = buildJsonObject {
+                            put(
+                                "dashboardConfig",
+                                buildJsonObject { put("readingGoal", goalBooks) },
+                            )
+                        },
+                    ),
+                )
+            }
+        }
 }
 
 @Singleton
@@ -186,6 +208,10 @@ class LibraryRepositoryImpl @Inject constructor(
             val downloadedIds = downloads.map { it.bookId }.toSet()
             books.map { it.toDomain(downloaded = it.id in downloadedIds) }
         }
+
+    override suspend fun scan(libraryId: Long): AppResult<Unit> = withContext(dispatchers.io) {
+        safeCall { apiProvider.api().scanLibrary(libraryId) }
+    }
 
     override suspend fun refresh(libraryId: Long?): AppResult<Unit> = withContext(dispatchers.io) {
         safeCall {
@@ -282,7 +308,26 @@ class BookRepositoryImpl @Inject constructor(
                 BookDetail(
                     book = entity.toDomain(downloaded = downloaded),
                     files = files.map { it.toDomain() },
+                    rating = dto.rating,
+                    readStatus = dto.readStatus,
                 )
+            }
+        }
+
+    override suspend fun setRating(bookId: Long, rating: Double?): AppResult<Unit> =
+        withContext(dispatchers.io) {
+            safeCall {
+                apiProvider.api().setPersonalRating(
+                    bookId,
+                    PersonalRatingRequest(rating?.let { JsonPrimitive(it) } ?: JsonNull),
+                )
+            }
+        }
+
+    override suspend fun setStatus(bookId: Long, status: ReadStatus): AppResult<Unit> =
+        withContext(dispatchers.io) {
+            safeCall {
+                apiProvider.api().setReadStatus(bookId, SetReadStatusRequest(status.key))
             }
         }
 

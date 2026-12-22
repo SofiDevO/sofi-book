@@ -3,6 +3,7 @@ package com.sofi.book.feature.dashboard
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,19 +26,25 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +54,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -104,6 +112,7 @@ fun DashboardScreen(
                 onRefresh = viewModel::refresh,
                 onBookClick = onBookClick,
                 onExplore = onExplore,
+                onSetReadingGoal = viewModel::updateReadingGoal,
             )
         }
     }
@@ -118,7 +127,10 @@ private fun DashboardContent(
     onRefresh: () -> Unit,
     onBookClick: (Long) -> Unit,
     onExplore: (String) -> Unit,
+    onSetReadingGoal: (Int?) -> Unit,
 ) {
+    var editingGoal by remember { mutableStateOf(false) }
+    var goalDraft by remember { mutableStateOf("") }
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -190,6 +202,18 @@ private fun DashboardContent(
                             style = MaterialTheme.typography.titleLarge,
                             color = MaterialTheme.colorScheme.primary,
                         )
+                        IconButton(
+                            onClick = {
+                                goalDraft = goal.goalBooks?.toString().orEmpty()
+                                editingGoal = true
+                            },
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Edit,
+                                contentDescription = stringResource(R.string.dashboard_goal_edit),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                     Spacer(Modifier.height(12.dp))
                     LinearProgressIndicator(
@@ -202,6 +226,16 @@ private fun DashboardContent(
                         },
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    if (editingGoal) {
+                        ReadingGoalDialog(
+                            initial = goalDraft,
+                            onDismiss = { editingGoal = false },
+                            onConfirm = { value ->
+                                editingGoal = false
+                                onSetReadingGoal(value)
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -741,6 +775,39 @@ private fun RhythmBars(seconds: List<Long>) {
             )
         }
     }
+}
+
+@Composable
+private fun ReadingGoalDialog(
+    initial: String,
+    onDismiss: () -> Unit,
+    onConfirm: (Int?) -> Unit,
+) {
+    var value by remember(initial) { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.dashboard_goal_dialog_title)) },
+        text = {
+            OutlinedTextField(
+                value = value,
+                onValueChange = { input -> value = input.filter { it.isDigit() }.take(4) },
+                label = { Text(stringResource(R.string.dashboard_goal_dialog_label)) },
+                supportingText = { Text(stringResource(R.string.dashboard_goal_dialog_hint)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(value.toIntOrNull()?.takeIf { it > 0 }) }) {
+                Text(stringResource(R.string.dashboard_goal_dialog_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.dashboard_goal_dialog_cancel))
+            }
+        },
+    )
 }
 
 @Composable

@@ -25,6 +25,13 @@
     <string name="settings_accent">Acento</string>
     <string name="settings_language">Idioma</string>
     <string name="settings_language_hint">Afecta a la interfaz y a los textos que BookOrbit devuelve.</string>
+    <string name="settings_libraries">Bibliotecas</string>
+    <string name="settings_libraries_empty">No hay bibliotecas todavía.</string>
+    <string name="settings_scan_library">Escanear %1$s</string>
+    <plurals name="settings_library_books">
+        <item quantity="one">%d libro</item>
+        <item quantity="other">%d libros</item>
+    </plurals>
     <string name="settings_language_system">Sistema</string>
     <string name="settings_language_spanish">Español</string>
     <string name="settings_language_english">English</string>

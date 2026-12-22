@@ -38,4 +38,19 @@
     <string name="library_size_mb">%1$s MB</string>
     <string name="library_server_progress">Progreso en servidor</string>
     <string name="library_server_progress_value">%1$s · %2$s</string>
+    <string name="library_rate_with">Calificar con %1$s</string>
+    <string name="library_menu_read">Leer</string>
+    <string name="library_menu_details">Detalles del libro</string>
+    <string name="library_menu_download">Descargar</string>
+    <string name="library_menu_delete_download">Eliminar descarga</string>
+    <string name="library_menu_set_status">Establecer estado</string>
+
+    <string name="status_unread">No leído</string>
+    <string name="status_want_to_read">Quiero leer</string>
+    <string name="status_reading">Leyendo</string>
+    <string name="status_on_hold">En espera</string>
+    <string name="status_rereading">Releyendo</string>
+    <string name="status_read">Leído</string>
+    <string name="status_skimmed">Hojeado</string>
+    <string name="status_abandoned">Abandonado</string>
 </resources>

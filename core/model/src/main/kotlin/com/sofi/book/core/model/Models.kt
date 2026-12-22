@@ -187,6 +187,9 @@ data class BookFile(
 data class BookDetail(
     val book: Book,
     val files: List<BookFile> = emptyList(),
+    /** Calificación personal (0,5–5) y estado de lectura del servidor. */
+    val rating: Double? = null,
+    val readStatus: ReadStatus? = null,
 ) {
     val primaryFile: BookFile? =
         files.firstOrNull { it.isPrimary } ?: files.firstOrNull { it.format.isReadable }
@@ -250,6 +253,26 @@ enum class ReaderTheme(
 
 /** Preferencia de tema de la app (no del lector). */
 enum class ThemeMode { SYSTEM, LIGHT, DARK, AUTO }
+
+/**
+ * Estado de lectura de un libro en BookOrbit (`unread`, `want_to_read`,
+ * `reading`, `on_hold`, `rereading`, `read`, `skimmed`, `abandoned`).
+ */
+enum class ReadStatus(val key: String) {
+    UNREAD("unread"),
+    WANT_TO_READ("want_to_read"),
+    READING("reading"),
+    ON_HOLD("on_hold"),
+    REREADING("rereading"),
+    READ("read"),
+    SKIMMED("skimmed"),
+    ABANDONED("abandoned");
+
+    companion object {
+        fun fromKey(raw: String?): ReadStatus? =
+            entries.firstOrNull { it.key.equals(raw?.trim(), ignoreCase = true) }
+    }
+}
 
 /**
  * Idioma de la interfaz. [SYSTEM] sigue el idioma del dispositivo; el resto

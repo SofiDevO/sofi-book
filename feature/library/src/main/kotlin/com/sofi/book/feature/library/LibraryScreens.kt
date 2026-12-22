@@ -8,8 +8,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -25,15 +28,28 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.BookmarkAdd
+import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.PauseCircle
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material.icons.filled.StarHalf
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -57,6 +73,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.text.NumberFormat
@@ -78,6 +96,7 @@ import com.sofi.book.core.designsystem.FormatBadge
 import com.sofi.book.core.designsystem.LoadingState
 import com.sofi.book.core.model.Book
 import com.sofi.book.core.model.Library
+import com.sofi.book.core.model.ReadStatus
 import com.sofi.book.core.model.ReadingProgress
 import com.sofi.book.core.model.BookDetail
 
@@ -95,6 +114,7 @@ fun NavGraphBuilder.libraryGraph(
         LibraryScreen(
             onBookClick = navController::navigateToBook,
             onExplore = onExplore,
+            onRead = onRead,
         )
     }
     composable(
@@ -114,6 +134,7 @@ fun NavGraphBuilder.libraryGraph(
 fun LibraryScreen(
     onBookClick: (Long) -> Unit,
     onExplore: () -> Unit = {},
+    onRead: (bookId: Long, fileId: Long, format: String) -> Unit = { _, _, _ -> },
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -189,7 +210,18 @@ fun LibraryScreen(
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     items(state.visibleBooks, key = { it.id }) { book ->
-                        BookGridItem(book = book, onClick = { onBookClick(book.id) })
+                        BookGridItem(
+                            book = book,
+                            onClick = { onBookClick(book.id) },
+                            onRead = {
+                                book.fileId?.let { fileId ->
+                                    onRead(book.id, fileId, book.format.name)
+                                }
+                            },
+                            onDownload = { viewModel.download(book) },
+                            onRemoveDownload = { viewModel.removeDownload(book) },
+                            onSetStatus = { viewModel.setStatus(book, it) },
+                        )
                     }
                 }
             }
@@ -227,47 +259,169 @@ private fun LibraryFilterChips(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun BookGridItem(book: Book, onClick: () -> Unit) {
-    Column(modifier = Modifier.clickable(onClick = onClick)) {
-        BookCover(
-            book = book,
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(2f / 3f),
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = book.title,
-            style = MaterialTheme.typography.titleSmall,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (book.authors.isNotEmpty()) {
+private fun BookGridItem(
+    book: Book,
+    onClick: () -> Unit,
+    onRead: () -> Unit,
+    onDownload: () -> Unit,
+    onRemoveDownload: () -> Unit,
+    onSetStatus: (ReadStatus) -> Unit,
+) {
+    var menuOpen by remember { mutableStateOf(false) }
+    var statusOpen by remember { mutableStateOf(false) }
+    Box {
+        Column(
+            modifier = Modifier.combinedClickable(
+                onClick = onClick,
+                onLongClick = { menuOpen = true },
+            ),
+        ) {
+            BookCover(
+                book = book,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(2f / 3f),
+            )
+            Spacer(Modifier.height(6.dp))
             Text(
-                text = book.authorLine,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                text = book.title,
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (book.authors.isNotEmpty()) {
+                Text(
+                    text = book.authorLine,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.height(4.dp))
+            BookProgress(
+                progress = book.progressPercent,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.dp),
+            )
+            Text(
+                text = stringResource(R.string.library_open),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+            )
         }
-        Spacer(Modifier.height(4.dp))
-        BookProgress(
-            progress = book.progressPercent,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(2.dp),
-        )
-        Text(
-            text = stringResource(R.string.library_open),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 4.dp),
-        )
+
+        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            if (book.readable) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.library_menu_read)) },
+                    leadingIcon = { Icon(Icons.Default.MenuBook, contentDescription = null) },
+                    onClick = {
+                        menuOpen = false
+                        onRead()
+                    },
+                )
+            }
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.library_menu_details)) },
+                leadingIcon = { Icon(Icons.Default.Info, contentDescription = null) },
+                onClick = {
+                    menuOpen = false
+                    onClick()
+                },
+            )
+            if (!book.downloaded && book.fileId != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.library_menu_download)) },
+                    leadingIcon = { Icon(Icons.Default.Download, contentDescription = null) },
+                    onClick = {
+                        menuOpen = false
+                        onDownload()
+                    },
+                )
+            }
+            if (book.downloaded) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.library_menu_delete_download)) },
+                    leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) },
+                    onClick = {
+                        menuOpen = false
+                        onRemoveDownload()
+                    },
+                )
+            }
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.library_menu_set_status)) },
+                leadingIcon = { Icon(Icons.Default.BookmarkBorder, contentDescription = null) },
+                onClick = {
+                    menuOpen = false
+                    statusOpen = true
+                },
+            )
+        }
+
+        DropdownMenu(expanded = statusOpen, onDismissRequest = { statusOpen = false }) {
+            ReadStatus.entries.forEach { status ->
+                DropdownMenuItem(
+                    text = { Text(status.label()) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = status.icon(),
+                            contentDescription = null,
+                            tint = status.tint(),
+                        )
+                    },
+                    onClick = {
+                        statusOpen = false
+                        onSetStatus(status)
+                    },
+                )
+            }
+        }
     }
+}
+
+@Composable
+private fun ReadStatus.label(): String = stringResource(
+    when (this) {
+        ReadStatus.UNREAD -> R.string.status_unread
+        ReadStatus.WANT_TO_READ -> R.string.status_want_to_read
+        ReadStatus.READING -> R.string.status_reading
+        ReadStatus.ON_HOLD -> R.string.status_on_hold
+        ReadStatus.REREADING -> R.string.status_rereading
+        ReadStatus.READ -> R.string.status_read
+        ReadStatus.SKIMMED -> R.string.status_skimmed
+        ReadStatus.ABANDONED -> R.string.status_abandoned
+    },
+)
+
+private fun ReadStatus.icon(): ImageVector = when (this) {
+    ReadStatus.UNREAD -> Icons.Filled.MenuBook
+    ReadStatus.WANT_TO_READ -> Icons.Filled.BookmarkAdd
+    ReadStatus.READING -> Icons.Filled.MenuBook
+    ReadStatus.ON_HOLD -> Icons.Filled.PauseCircle
+    ReadStatus.REREADING -> Icons.Filled.Replay
+    ReadStatus.READ -> Icons.Filled.CheckCircle
+    ReadStatus.SKIMMED -> Icons.Filled.DocumentScanner
+    ReadStatus.ABANDONED -> Icons.Filled.Cancel
+}
+
+@Composable
+private fun ReadStatus.tint(): Color = when (this) {
+    ReadStatus.UNREAD -> MaterialTheme.colorScheme.onSurfaceVariant
+    ReadStatus.WANT_TO_READ -> MaterialTheme.colorScheme.secondary
+    ReadStatus.READING -> MaterialTheme.colorScheme.primary
+    ReadStatus.ON_HOLD -> Color(0xFFF59E0B)
+    ReadStatus.REREADING -> Color(0xFFF472B6)
+    ReadStatus.READ -> Color(0xFF34D399)
+    ReadStatus.SKIMMED -> Color(0xFF38BDF8)
+    ReadStatus.ABANDONED -> MaterialTheme.colorScheme.error
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -375,6 +529,12 @@ fun BookDetailScreen(
                                 )
                             }
                         }
+                        Spacer(Modifier.height(6.dp))
+                        RatingStars(
+                            rating = detail.rating,
+                            enabled = !state.busy,
+                            onRatingChange = viewModel::setRating,
+                        )
                     }
                 }
 
@@ -622,6 +782,78 @@ private fun formatPercent(fraction: Double): String {
         NumberFormat.getPercentInstance(locale).apply {
             maximumFractionDigits = 0
         }.format(fraction)
+    }
+}
+
+/** Cinco estrellas con medias estrellas; tocar la misma mitad la borra. */
+@Composable
+private fun RatingStars(
+    rating: Double?,
+    enabled: Boolean,
+    onRatingChange: (Double?) -> Unit,
+) {
+    val locale = LocalConfiguration.current.locales[0]
+    val numberFormat = remember(locale) {
+        NumberFormat.getNumberInstance(locale).apply { maximumFractionDigits = 1 }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        for (star in 1..5) {
+            val fill = (rating ?: 0.0) - (star - 1)
+            Box(modifier = Modifier.size(30.dp)) {
+                Icon(
+                    imageVector = when {
+                        fill >= 1.0 -> Icons.Filled.Star
+                        fill >= 0.5 -> Icons.Filled.StarHalf
+                        else -> Icons.Filled.StarBorder
+                    },
+                    contentDescription = null,
+                    tint = if (fill > 0.0) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                    },
+                    modifier = Modifier.size(24.dp),
+                )
+                Row(modifier = Modifier.matchParentSize()) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clickable(
+                                enabled = enabled,
+                                onClickLabel = stringResource(
+                                    R.string.library_rate_with,
+                                    numberFormat.format(star - 0.5),
+                                ),
+                            ) {
+                                onRatingChange((star - 0.5).takeIf { it != rating })
+                            },
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clickable(
+                                enabled = enabled,
+                                onClickLabel = stringResource(
+                                    R.string.library_rate_with,
+                                    numberFormat.format(star.toDouble()),
+                                ),
+                            ) {
+                                onRatingChange(star.toDouble().takeIf { it != rating })
+                            },
+                    )
+                }
+            }
+        }
+        if (rating != null) {
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = numberFormat.format(rating),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

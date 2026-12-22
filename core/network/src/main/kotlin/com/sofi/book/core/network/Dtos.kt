@@ -1,6 +1,7 @@
 package com.sofi.book.core.network
 
 import com.sofi.book.core.common.AppMessages
+import com.sofi.book.core.model.ReadStatus
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -45,6 +46,13 @@ data class UserDto(
     val displayName: String? = null,
     val email: String? = null,
 )
+
+@Serializable
+data class UpdateUserSettingsRequest(val settings: JsonObject)
+
+/** `rating` en pasos de 0,5 (0.5..5) o `null` para borrar la calificación. */
+@Serializable
+data class PersonalRatingRequest(val rating: JsonElement)
 
 @Serializable
 data class LibraryDto(
@@ -120,7 +128,40 @@ data class BookDto(
     val addedAt: String? = null,
     val hasCover: Boolean? = null,
     val coverUrl: String? = null,
+    /** Calificación personal del usuario (pasos de 0,5) y estado de lectura. */
+    val rating: Double? = null,
+    @Serializable(with = UserReadStatusSerializer::class)
+    val readStatus: ReadStatus? = null,
 )
+
+/**
+ * `readStatus` llega como objeto `{status, source, ...}`, como string en
+ * respuestas antiguas o como `null`.
+ */
+object UserReadStatusSerializer : KSerializer<ReadStatus?> {
+    override val descriptor: SerialDescriptor = JsonElement.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): ReadStatus? {
+        val jsonDecoder = decoder as? JsonDecoder ?: return null
+        return when (val element = jsonDecoder.decodeJsonElement()) {
+            is JsonPrimitive -> ReadStatus.fromKey(element.contentOrNull)
+            is JsonObject -> ReadStatus.fromKey(
+                element["status"]?.jsonPrimitive?.contentOrNull,
+            )
+            else -> null
+        }
+    }
+
+    override fun serialize(encoder: Encoder, value: ReadStatus?) {
+        val jsonEncoder = encoder as? JsonEncoder ?: return
+        jsonEncoder.encodeJsonElement(
+            value?.let { JsonPrimitive(it.key) } ?: JsonNull,
+        )
+    }
+}
+
+@Serializable
+data class SetReadStatusRequest(val status: String)
 
 /**
  * BookOrbit devuelve `readingProgress` como objeto en algunos endpoints y

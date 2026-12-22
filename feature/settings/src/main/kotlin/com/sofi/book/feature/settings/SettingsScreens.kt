@@ -29,8 +29,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Dns
+import androidx.compose.material.icons.filled.LocalLibrary
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -57,6 +59,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -340,6 +343,67 @@ fun SettingsScreen(
                         selected = appLanguage == AppLanguage.ENGLISH,
                         onClick = { onAppLanguageChange(AppLanguage.ENGLISH) },
                         label = { Text(stringResource(R.string.settings_language_english)) },
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            SettingsSection(
+                title = stringResource(R.string.settings_libraries),
+                icon = Icons.Filled.LocalLibrary,
+            ) {
+                if (state.libraries.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.settings_libraries_empty),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    state.libraries.forEach { library ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = library.name,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                                library.bookCount?.let { count ->
+                                    Text(
+                                        text = pluralStringResource(
+                                            R.plurals.settings_library_books,
+                                            count,
+                                            count,
+                                        ),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                            if (state.scanningLibraryId == library.id) {
+                                CircularProgressIndicator(modifier = Modifier.size(20.dp))
+                            } else {
+                                IconButton(
+                                    onClick = { viewModel.scanLibrary(library.id) },
+                                    enabled = state.scanningLibraryId == null,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Refresh,
+                                        contentDescription = stringResource(
+                                            R.string.settings_scan_library,
+                                            library.name,
+                                        ),
+                                        tint = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                state.scanMessage?.let { message ->
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
                     )
                 }
             }

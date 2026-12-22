@@ -8,6 +8,7 @@ import com.sofi.book.core.domain.GetCurrentUserUseCase
 import com.sofi.book.core.domain.LoadDashboardUseCase
 import com.sofi.book.core.domain.ObserveConnectivityUseCase
 import com.sofi.book.core.domain.ObserveDashboardCacheUseCase
+import com.sofi.book.core.domain.SetReadingGoalUseCase
 import com.sofi.book.core.model.DashboardData
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -31,6 +32,7 @@ data class DashboardUiState(
 class DashboardViewModel @Inject constructor(
     private val loadDashboard: LoadDashboardUseCase,
     private val getCurrentUser: GetCurrentUserUseCase,
+    private val setReadingGoal: SetReadingGoalUseCase,
     observeDashboardCache: ObserveDashboardCacheUseCase,
     observeConnectivity: ObserveConnectivityUseCase,
 ) : ViewModel() {
@@ -81,6 +83,18 @@ class DashboardViewModel @Inject constructor(
                         refreshing = false,
                         error = result.error.userMessage(),
                     )
+                }
+            }
+        }
+    }
+
+    /** Guarda la meta anual en BookOrbit y recarga el Inicio. */
+    fun updateReadingGoal(goalBooks: Int?) {
+        viewModelScope.launch {
+            when (val result = setReadingGoal(goalBooks)) {
+                is AppResult.Success -> refresh()
+                is AppResult.Failure -> _state.update {
+                    it.copy(error = result.error.userMessage())
                 }
             }
         }

@@ -26,6 +26,12 @@
     <string name="dashboard_goal_title">Reading goal %1$d</string>
     <string name="dashboard_goal_progress">%1$d of %2$s books</string>
     <string name="dashboard_goal_none">No goal</string>
+    <string name="dashboard_goal_edit">Edit goal</string>
+    <string name="dashboard_goal_dialog_title">Reading goal</string>
+    <string name="dashboard_goal_dialog_label">Books per year</string>
+    <string name="dashboard_goal_dialog_hint">Leave it empty to remove it</string>
+    <string name="dashboard_goal_dialog_save">Save</string>
+    <string name="dashboard_goal_dialog_cancel">Cancel</string>
     <string name="dashboard_percent">%1$d%%</string>
 
     <string name="dashboard_streak_title">Streak</string>

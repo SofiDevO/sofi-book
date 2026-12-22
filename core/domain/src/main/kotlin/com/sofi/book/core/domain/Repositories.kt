@@ -14,6 +14,7 @@ import com.sofi.book.core.model.GenreSummary
 import com.sofi.book.core.model.Library
 import com.sofi.book.core.model.MediaType
 import com.sofi.book.core.model.Paged
+import com.sofi.book.core.model.ReadStatus
 import com.sofi.book.core.model.ReaderSettings
 import com.sofi.book.core.model.ReadingProgress
 import com.sofi.book.core.model.ReadingSession
@@ -30,16 +31,28 @@ interface AuthRepository {
     suspend fun currentUser(): AppResult<User>
     suspend fun logout()
     suspend fun refreshSession(): AppResult<Unit>
+
+    /** Meta de lectura anual en los ajustes de usuario de BookOrbit (`null` la quita). */
+    suspend fun setReadingGoal(goalBooks: Int?): AppResult<Unit>
 }
 
 interface LibraryRepository {
     fun observeLibraries(): Flow<List<Library>>
     fun observeBooks(): Flow<List<Book>>
     suspend fun refresh(libraryId: Long? = null): AppResult<Unit>
+
+    /** Lanza el escaneo de una biblioteca en el servidor. */
+    suspend fun scan(libraryId: Long): AppResult<Unit>
 }
 
 interface BookRepository {
     suspend fun getBook(bookId: Long): AppResult<BookDetail>
+
+    /** Calificación personal del usuario, en pasos de 0,5; `null` la borra. */
+    suspend fun setRating(bookId: Long, rating: Double?): AppResult<Unit>
+
+    /** Estado de lectura en BookOrbit (leído, leyendo, abandonado…). */
+    suspend fun setStatus(bookId: Long, status: ReadStatus): AppResult<Unit>
 
     /** Recomendaciones simples: mismo autor (o mismo estante) dentro de la biblioteca. */
     suspend fun similarBooks(book: Book, limit: Int = 12): AppResult<List<Book>>

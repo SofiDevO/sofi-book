@@ -26,6 +26,12 @@
     <string name="dashboard_goal_title">Meta de lectura %1$d</string>
     <string name="dashboard_goal_progress">%1$d de %2$s libros</string>
     <string name="dashboard_goal_none">Sin meta</string>
+    <string name="dashboard_goal_edit">Editar meta</string>
+    <string name="dashboard_goal_dialog_title">Meta de lectura</string>
+    <string name="dashboard_goal_dialog_label">Libros al año</string>
+    <string name="dashboard_goal_dialog_hint">Déjalo vacío para quitarla</string>
+    <string name="dashboard_goal_dialog_save">Guardar</string>
+    <string name="dashboard_goal_dialog_cancel">Cancelar</string>
     <string name="dashboard_percent">%1$d%%</string>
 
     <string name="dashboard_streak_title">Racha</string>

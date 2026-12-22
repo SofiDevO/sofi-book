@@ -14,11 +14,14 @@ import com.sofi.book.core.domain.ObserveLibrariesUseCase
 import com.sofi.book.core.domain.ObserveLibraryUseCase
 import com.sofi.book.core.domain.RefreshLibraryUseCase
 import com.sofi.book.core.domain.ServerProgressUseCase
+import com.sofi.book.core.domain.SetBookRatingUseCase
+import com.sofi.book.core.domain.SetBookStatusUseCase
 import com.sofi.book.core.model.Book
 import com.sofi.book.core.model.BookDetail
 import com.sofi.book.core.model.BookFile
 import com.sofi.book.core.model.Library
 import com.sofi.book.core.model.MediaType
+import com.sofi.book.core.model.ReadStatus
 import com.sofi.book.core.model.ReadingProgress
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -56,6 +59,9 @@ class LibraryViewModel @Inject constructor(
     observeLibrary: ObserveLibraryUseCase,
     observeLibraries: ObserveLibrariesUseCase,
     private val refreshLibrary: RefreshLibraryUseCase,
+    private val downloadBook: DownloadBookUseCase,
+    private val deleteDownload: DeleteDownloadUseCase,
+    private val setBookStatus: SetBookStatusUseCase,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(LibraryUiState())
@@ -94,6 +100,41 @@ class LibraryViewModel @Inject constructor(
     fun onQueryChange(query: String) = _state.update { it.copy(query = query) }
 
     fun selectLibrary(libraryId: Long?) = _state.update { it.copy(selectedLibraryId = libraryId) }
+
+    fun download(book: Book) {
+        val fileId = book.fileId ?: return
+        viewModelScope.launch {
+            when (val result = downloadBook(book.id, fileId, book.format)) {
+                is AppResult.Success -> refresh()
+                is AppResult.Failure -> _state.update {
+                    it.copy(error = result.error.userMessage())
+                }
+            }
+        }
+    }
+
+    fun removeDownload(book: Book) {
+        val fileId = book.fileId ?: return
+        viewModelScope.launch {
+            when (val result = deleteDownload(fileId)) {
+                is AppResult.Success -> refresh()
+                is AppResult.Failure -> _state.update {
+                    it.copy(error = result.error.userMessage())
+                }
+            }
+        }
+    }
+
+    fun setStatus(book: Book, status: ReadStatus) {
+        viewModelScope.launch {
+            when (val result = setBookStatus(book.id, status)) {
+                is AppResult.Success -> refresh()
+                is AppResult.Failure -> _state.update {
+                    it.copy(error = result.error.userMessage())
+                }
+            }
+        }
+    }
 }
 
 data class BookDetailUiState(
@@ -115,6 +156,7 @@ class BookDetailViewModel @Inject constructor(
     private val serverProgress: ServerProgressUseCase,
     private val downloadBook: DownloadBookUseCase,
     private val deleteDownload: DeleteDownloadUseCase,
+    private val setBookRating: SetBookRatingUseCase,
 ) : ViewModel() {
 
     private val bookId: Long = checkNotNull(savedStateHandle["bookId"])
@@ -163,6 +205,22 @@ class BookDetailViewModel @Inject constructor(
     }
 
     fun selectFile(file: BookFile) = _state.update { it.copy(selectedFile = file) }
+
+    /** Fija (o borra, con `null`) la calificación personal del libro. */
+    fun setRating(rating: Double?) {
+        val detail = _state.value.detail ?: return
+        viewModelScope.launch {
+            _state.update { it.copy(busy = true) }
+            when (val result = setBookRating(detail.book.id, rating)) {
+                is AppResult.Success -> _state.update {
+                    it.copy(busy = false, detail = it.detail?.copy(rating = rating))
+                }
+                is AppResult.Failure -> _state.update {
+                    it.copy(busy = false, message = result.error.userMessage())
+                }
+            }
+        }
+    }
 
     fun download() {
         val detail = _state.value.detail ?: return

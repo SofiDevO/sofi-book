@@ -14,6 +14,7 @@ import com.sofi.book.core.model.GenreSummary
 import com.sofi.book.core.model.Library
 import com.sofi.book.core.model.MediaType
 import com.sofi.book.core.model.Paged
+import com.sofi.book.core.model.ReadStatus
 import com.sofi.book.core.model.ReaderSettings
 import com.sofi.book.core.model.ReadingProgress
 import com.sofi.book.core.model.ReadingSession
@@ -57,6 +58,25 @@ class RefreshLibraryUseCase @Inject constructor(private val repository: LibraryR
 
 class GetBookUseCase @Inject constructor(private val repository: BookRepository) {
     suspend operator fun invoke(bookId: Long): AppResult<BookDetail> = repository.getBook(bookId)
+}
+
+class SetBookRatingUseCase @Inject constructor(private val repository: BookRepository) {
+    suspend operator fun invoke(bookId: Long, rating: Double?): AppResult<Unit> =
+        repository.setRating(bookId, rating)
+}
+
+class SetBookStatusUseCase @Inject constructor(private val repository: BookRepository) {
+    suspend operator fun invoke(bookId: Long, status: ReadStatus): AppResult<Unit> =
+        repository.setStatus(bookId, status)
+}
+
+class ScanLibraryUseCase @Inject constructor(private val repository: LibraryRepository) {
+    suspend operator fun invoke(libraryId: Long): AppResult<Unit> = repository.scan(libraryId)
+}
+
+class SetReadingGoalUseCase @Inject constructor(private val repository: AuthRepository) {
+    suspend operator fun invoke(goalBooks: Int?): AppResult<Unit> =
+        repository.setReadingGoal(goalBooks)
 }
 
 class GetSimilarBooksUseCase @Inject constructor(private val repository: BookRepository) {

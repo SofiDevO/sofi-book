@@ -4,6 +4,7 @@ import okhttp3.ResponseBody
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -26,8 +27,14 @@ interface BookOrbitApi {
     @GET("api/v1/auth/me")
     suspend fun me(): UserDto
 
+    @PATCH("api/v1/users/me/settings")
+    suspend fun updateUserSettings(@Body body: UpdateUserSettingsRequest)
+
     @GET("api/v1/libraries")
     suspend fun libraries(): List<LibraryDto>
+
+    @POST("api/v1/scanner/libraries/{id}/scan")
+    suspend fun scanLibrary(@Path("id") libraryId: Long)
 
     @POST("api/v1/libraries/{id}/books")
     suspend fun libraryBooks(
@@ -40,6 +47,12 @@ interface BookOrbitApi {
 
     @GET("api/v1/books/{id}/progress")
     suspend fun bookProgress(@Path("id") bookId: Long): List<ProgressDto>
+
+    @PATCH("api/v1/books/{id}/personal-rating")
+    suspend fun setPersonalRating(@Path("id") bookId: Long, @Body body: PersonalRatingRequest)
+
+    @PATCH("api/v1/books/{id}/status")
+    suspend fun setReadStatus(@Path("id") bookId: Long, @Body body: SetReadStatusRequest)
 
     @POST("api/v1/books/files/{fileId}/progress")
     suspend fun saveProgress(
