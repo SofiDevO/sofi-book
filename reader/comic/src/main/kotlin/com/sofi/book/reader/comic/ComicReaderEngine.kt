@@ -1,43 +1,39 @@
 package com.sofi.book.reader.comic
 
 import android.content.Context
+import android.net.Uri
+import android.view.GestureDetector
+import android.view.MotionEvent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.calculatePan
-import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import android.net.Uri
-import android.view.GestureDetector
-import android.view.MotionEvent
-import android.view.ViewConfiguration
 import com.davemorrissey.labs.subscaleview.ImageSource
 import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import kotlin.math.abs
 import com.sofi.book.core.common.AppError
 import com.sofi.book.core.common.AppResult
@@ -146,7 +142,7 @@ class ComicReaderSession(
     private val _ready = MutableStateFlow(store.pageCount > 0)
     override val ready: StateFlow<Boolean> = _ready.asStateFlow()
 
-    private var settings: ReaderSettings = request.settings
+    private val _settings = MutableStateFlow(request.settings)
 
     fun pageFile(index: Int): File = store.page(index)
 
@@ -173,7 +169,7 @@ class ComicReaderSession(
     }
 
     override suspend fun applySettings(settings: ReaderSettings) {
-        this.settings = settings
+        _settings.value = settings
     }
 
     override fun close() {
@@ -195,10 +191,26 @@ class ComicReaderSession(
         )
 
         val currentLocator by locator.collectAsState()
+        val settings by _settings.collectAsState()
 
-        LaunchedEffect(currentLocator.pageIndex) {
+        LaunchedEffect(currentLocator.pageIndex, settings.pageTurnAnimation) {
             val target = (currentLocator.pageIndex ?: 0).coerceIn(0, store.pageCount - 1)
-            if (target != pagerState.currentPage) pagerState.scrollToPage(target)
+            if (target == pagerState.currentPage) return@LaunchedEffect
+            // Solo se animan los cambios contiguos (toque, deslizamiento o
+            // botones). Un salto largo de la barra de progreso es instantáneo:
+            // animateScrollToPage haría un pre-salto que actualizaría
+            // currentPage y reiniciaría este efecto a mitad de camino.
+            if (settings.pageTurnAnimation && abs(target - pagerState.currentPage) == 1) {
+                pagerState.animateScrollToPage(
+                    page = target,
+                    animationSpec = tween(
+                        durationMillis = 280,
+                        easing = FastOutSlowInEasing,
+                    ),
+                )
+            } else {
+                pagerState.scrollToPage(target)
+            }
         }
 
         LaunchedEffect(pagerState.currentPage) {
@@ -218,9 +230,11 @@ class ComicReaderSession(
 
         val scope = rememberCoroutineScope()
 
-        // El visor nativo consume los toques, así que el pager no se desliza:
-        // las páginas cambian con el deslizamiento horizontal del visor
-        // (solo a escala 1) o con los botones de la barra del lector.
+        // El visor nativo consume el deslizamiento, así que el pager no se
+        // arrastra con el dedo: las páginas cambian con el gesto observado en
+        // ComicPage, con los toques en los bordes o con los botones, y el pager
+        // se desliza animado entre páginas contiguas. Se dejan compuestas las
+        // páginas vecinas para que el slide muestre la imagen ya cargada.
         HorizontalPager(
             state = pagerState,
             modifier = modifier
@@ -228,6 +242,7 @@ class ComicReaderSession(
                 // Deja libre la zona de las barras flotantes del lector.
                 .padding(top = 104.dp, bottom = 100.dp),
             userScrollEnabled = false,
+            beyondViewportPageCount = if (settings.pageTurnAnimation) 1 else 0,
         ) { index ->
             ComicPage(
                 index = index,
@@ -262,9 +277,61 @@ private fun ComicPage(
             runCatching { session.pageFile(index) }.getOrNull()
         }
     }
+    val viewHolder = remember { arrayOfNulls<ComicImageView>(1) }
+    val currentOnNext by rememberUpdatedState(onNext)
+    val currentOnPrevious by rememberUpdatedState(onPrevious)
 
     Box(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            // El visor nativo cancela el gesto en cuanto detecta el deslizamiento
+            // (avisa al padre para que cambie de página), así que el swipe se
+            // observa aquí, en Initial y antes de que nadie consuma el evento,
+            // sin consumir nada para no romper zoom, paneo ni toques.
+            .pointerInput(Unit) {
+                val swipeThreshold = maxOf(32.dp.toPx(), viewConfiguration.touchSlop * 2f)
+                awaitEachGesture {
+                    val down = awaitFirstDown(
+                        requireUnconsumed = false,
+                        pass = PointerEventPass.Initial,
+                    )
+                    val pointerId = down.id
+                    val downX = down.position.x
+                    val downY = down.position.y
+                    var lastX = downX
+                    var lastY = downY
+                    var multiTouch = false
+                    var active = true
+                    while (active) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        if (event.changes.size > 1) multiTouch = true
+                        val change = event.changes.firstOrNull { it.id == pointerId }
+                        if (change == null) {
+                            multiTouch = true
+                            break
+                        }
+                        lastX = change.position.x
+                        lastY = change.position.y
+                        when {
+                            change.changedToUpIgnoreConsumed() -> active = false
+                            !change.pressed -> {
+                                multiTouch = true
+                                active = false
+                            }
+                        }
+                    }
+                    if (multiTouch) return@awaitEachGesture
+                    val dx = lastX - downX
+                    val dy = lastY - downY
+                    val atFitScale = viewHolder[0]?.isAtFitScale() == true
+                    if (atFitScale &&
+                        abs(dx) >= swipeThreshold &&
+                        abs(dx) > abs(dy) * 1.3f
+                    ) {
+                        if (dx < 0f) currentOnNext() else currentOnPrevious()
+                    }
+                }
+            },
         contentAlignment = Alignment.Center,
     ) {
         val file = page
@@ -279,14 +346,15 @@ private fun ComicPage(
                             setDoubleTapZoomScale(2.5f)
                             setMinimumScaleType(SubsamplingScaleImageView.SCALE_TYPE_CENTER_INSIDE)
                             setPanLimit(SubsamplingScaleImageView.PAN_LIMIT_INSIDE)
-                            this.onNext = onNext
-                            this.onPrevious = onPrevious
+                            this.onNext = currentOnNext
+                            this.onPrevious = currentOnPrevious
                             setImage(ImageSource.uri(Uri.fromFile(file)))
+                            viewHolder[0] = this
                         }
                     },
                     update = { view ->
-                        view.onNext = onNext
-                        view.onPrevious = onPrevious
+                        view.onNext = currentOnNext
+                        view.onPrevious = currentOnPrevious
                     },
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -297,8 +365,9 @@ private fun ComicPage(
 
 /**
  * Vista nativa de imagen con zoom/paneo (matriz de bitmap, como el visor PDF).
- * A escala 1, un deslizamiento horizontal cambia de página; con zoom, el
- * gesto se lo queda la vista para moverse por la imagen.
+ * El cambio de página por deslizamiento lo observa [ComicPage] en Compose; aquí
+ * solo se resuelven los toques en los bordes (izquierdo = anterior, derecho =
+ * siguiente) y se deja que la vista gestione zoom y paneo.
  */
 private class ComicImageView(context: Context) : SubsamplingScaleImageView(context) {
 
@@ -310,20 +379,8 @@ private class ComicImageView(context: Context) : SubsamplingScaleImageView(conte
         object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent): Boolean = true
 
-            override fun onFling(
-                e1: MotionEvent?,
-                e2: MotionEvent,
-                velocityX: Float,
-                velocityY: Float,
-            ): Boolean {
-                if (!atFitScale()) return false
-                if (abs(velocityX) < 400f || abs(velocityX) < abs(velocityY)) return false
-                if (velocityX < 0) onNext?.invoke() else onPrevious?.invoke()
-                return true
-            }
-
             override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
-                if (!atFitScale()) return false
+                if (!isAtFitScale()) return false
                 when {
                     e.x < width / 3f -> onPrevious?.invoke()
                     e.x > width * 2f / 3f -> onNext?.invoke()
@@ -334,32 +391,9 @@ private class ComicImageView(context: Context) : SubsamplingScaleImageView(conte
         },
     )
 
-    private fun atFitScale(): Boolean = minScale > 0f && scale <= minScale * 1.05f
-
-    private var downX = 0f
-    private var downY = 0f
-    private var swipeHandled = false
+    fun isAtFitScale(): Boolean = minScale > 0f && scale <= minScale * 1.05f
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        // El gesto puede acabar en CANCEL cuando el pager reacciona, así que el
-        // deslizamiento se decide en los MOVE en cuanto supera el umbral.
-        if (atFitScale() && event.pointerCount == 1) {
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    downX = event.x
-                    downY = event.y
-                    swipeHandled = false
-                }
-                MotionEvent.ACTION_MOVE -> if (!swipeHandled) {
-                    val dx = event.x - downX
-                    val dy = event.y - downY
-                    if (abs(dx) > width * 0.18f && abs(dx) > abs(dy) * 1.5f) {
-                        swipeHandled = true
-                        if (dx < 0) onNext?.invoke() else onPrevious?.invoke()
-                    }
-                }
-            }
-        }
         detector.onTouchEvent(event)
         return super.onTouchEvent(event)
     }

@@ -116,6 +116,7 @@ fun LoginScreen(
                 value = state.serverUrl,
                 onValueChange = viewModel::onServerUrlChange,
                 label = { Text("Servidor") },
+                placeholder = { Text("https://tu-servidor.com") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Uri,

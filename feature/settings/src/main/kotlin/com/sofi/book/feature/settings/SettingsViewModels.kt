@@ -22,7 +22,6 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -38,7 +37,6 @@ data class LoginUiState(
 
 @HiltViewModel
 class LoginViewModel @Inject constructor(
-    observeServerUrl: ObserveServerUrlUseCase,
     observeSession: ObserveSessionUseCase,
     private val login: LoginUseCase,
 ) : ViewModel() {
@@ -47,10 +45,6 @@ class LoginViewModel @Inject constructor(
     val state: StateFlow<LoginUiState> = _state.asStateFlow()
 
     init {
-        viewModelScope.launch {
-            val url = observeServerUrl().first()
-            _state.update { it.copy(serverUrl = url) }
-        }
         viewModelScope.launch {
             observeSession().collect { authenticated ->
                 _state.update { it.copy(authenticated = authenticated) }
@@ -68,6 +62,10 @@ class LoginViewModel @Inject constructor(
 
     fun submit() {
         val current = _state.value
+        if (current.serverUrl.isBlank()) {
+            _state.update { it.copy(error = "Introduce la URL del servidor") }
+            return
+        }
         if (current.username.isBlank() || current.password.isBlank()) {
             _state.update { it.copy(error = "Introduce usuario y contraseña") }
             return
@@ -151,6 +149,10 @@ class SettingsViewModel @Inject constructor(
     fun onServerUrlChange(value: String) = _state.update { it.copy(serverUrl = value) }
 
     fun saveServerUrl() {
+        if (_state.value.serverUrl.isBlank()) {
+            _state.update { it.copy(message = "Introduce la URL del servidor") }
+            return
+        }
         viewModelScope.launch {
             _state.update { it.copy(savingServer = true, message = null) }
             setServerUrl(_state.value.serverUrl)

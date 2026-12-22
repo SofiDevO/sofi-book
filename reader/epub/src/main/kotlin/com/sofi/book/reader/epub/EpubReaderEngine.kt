@@ -231,8 +231,11 @@ class EpubReaderSession(
     }
 
     /**
-     * Algunas imágenes/SVG del EPUB son más anchas que la columna y bloquean
-     * la paginación. Se fuerza su ajuste al ancho de página.
+     * Las imágenes del EPUB pueden ser más anchas que la columna y bloquear
+     * la paginación. Se limitan al 50 % del viewport (y nunca más que su
+     * contenedor, 100 %, para no desbordar columnas estrechas), centradas y
+     * con altura automática. No se usa 100vw a secas: el body tiene márgenes
+     * de página y la imagen desbordaría dejando a Readium sin avanzar.
      */
     private suspend fun constrainMedia(fragment: EpubNavigatorFragment) {
         runCatching {
@@ -246,12 +249,7 @@ class EpubReaderSession(
                     style.id = id;
                     document.head.appendChild(style);
                   }
-                  style.textContent =
-                    'html, body { overflow-x: hidden !important; }' +
-                    'img, svg, image, video, object, embed, canvas {' +
-                    ' max-width: 100vw !important; max-height: 100vh !important;' +
-                    ' height: auto !important; object-fit: contain !important; }' +
-                    'img[alt="cover"] { width: 100% !important; height: auto !important; }';
+                  style.textContent = '$FIT_MEDIA_CSS';
                 })();
                 """.trimIndent(),
             )
@@ -361,7 +359,9 @@ private fun patchEpub(source: File, cacheDir: File): File {
     fun isXhtml(name: String) =
         name.endsWith(".xhtml", true) || name.endsWith(".html", true) || name.endsWith(".htm", true)
 
-    val patched = File(cacheDir, "fit-${source.nameWithoutExtension}-${source.lastModified()}.epub")
+    // La versión en el nombre invalida los EPUB ya parcheados en caché con
+    // reglas anteriores (100vw/100vh y luego 100%).
+    val patched = File(cacheDir, "fit-v3-${source.nameWithoutExtension}-${source.lastModified()}.epub")
     if (patched.exists() && patched.length() > 0) return patched
 
     val buffer = ByteArray(64 * 1024)
@@ -388,12 +388,30 @@ private fun patchEpub(source: File, cacheDir: File): File {
     return patched
 }
 
+/**
+ * Imágenes y contenedores de solo imagen limitados a 50vw (sin superar su
+ * contenedor), centrados y con altura automática. El viewport puede ser más
+ * ancho que la columna por los márgenes de página; limitar al 100 % del
+ * contenedor evita desbordes que impiden a Readium pasar de recurso.
+ */
+private const val FIT_MEDIA_CSS: String =
+    "img,svg,image,video,object,embed,canvas{" +
+        "max-width:min(50vw,100%)!important;max-height:100%!important;" +
+        "height:auto!important;object-fit:contain!important;" +
+        "margin-left:auto!important;margin-right:auto!important}" +
+    "img[alt=\"cover\"]{display:block!important;width:100%!important;" +
+        "max-width:min(50vw,100%)!important;height:auto!important;" +
+        "margin-left:auto!important;margin-right:auto!important}" +
+    "div:has(>img:only-child),div:has(>svg:only-child),div:has(>video:only-child)," +
+        "div:has(>object:only-child),div:has(>embed:only-child),div:has(>canvas:only-child)," +
+        "figure:has(>img:only-child),figure:has(>svg:only-child)," +
+        "p:has(>img:only-child),p:has(>svg:only-child),.imagepage{" +
+        "max-width:min(50vw,100%)!important;height:auto!important;" +
+        "margin-left:auto!important;margin-right:auto!important;" +
+        "text-align:center!important;box-sizing:border-box!important}"
+
 private fun String.injectFitStyle(): String {
-    val style = "<style id=\"sofi-fit-media\">" +
-        "html,body{overflow-x:hidden!important}" +
-        "img,svg,image,video,object,embed,canvas{max-width:100vw!important;max-height:100vh!important;height:auto!important;object-fit:contain!important}" +
-        "img[alt=\"cover\"]{width:100%!important;height:auto!important}" +
-        "</style>"
+    val style = "<style id=\"sofi-fit-media\">$FIT_MEDIA_CSS</style>"
     return when {
         contains("<head", true) -> replace(Regex("<head[^>]*>", RegexOption.IGNORE_CASE)) {
             "${it.value}$style"
@@ -405,8 +423,7 @@ private fun String.injectFitStyle(): String {
     }
 }
 
-/** CSS que evita que imágenes/SVG más anchos que la columna rompan la paginación. */
-private const val CONSTRAINT_JS: String = """
+private val CONSTRAINT_JS: String = """
 (function() {
   function apply() {
     var id = 'sofi-fit-media';
@@ -416,12 +433,7 @@ private const val CONSTRAINT_JS: String = """
       style.id = id;
       (document.head || document.documentElement).appendChild(style);
     }
-    style.textContent =
-      'html, body { overflow-x: hidden !important; }' +
-      'img, svg, image, video, object, embed, canvas {' +
-      ' max-width: 100vw !important; max-height: 100vh !important;' +
-      ' height: auto !important; object-fit: contain !important; }' +
-      'img[alt="cover"] { width: 100% !important; height: auto !important; }';
+    style.textContent = '$FIT_MEDIA_CSS';
   }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', apply);

@@ -80,6 +80,7 @@ import com.sofi.book.core.network.ReadingStreakDto
 import com.sofi.book.core.network.SaveProgressRequest
 import com.sofi.book.core.network.SessionStore
 import com.sofi.book.core.network.YearProjectionDto
+import com.sofi.book.core.network.normalizeServerUrl
 import com.sofi.book.core.network.toAppError
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -129,7 +130,9 @@ class AuthRepositoryImpl @Inject constructor(
         password: String,
     ): AppResult<User> = withContext(dispatchers.io) {
         safeCall {
-            sessionStore.saveServerUrl(serverUrl)
+            val normalizedUrl = serverUrl.normalizeServerUrl()
+            require(normalizedUrl.isNotEmpty()) { "Introduce la URL del servidor" }
+            sessionStore.saveServerUrl(normalizedUrl)
             val response = apiProvider.api().login(LoginRequest(username, password))
             val token = response.accessToken
                 ?: throw IllegalStateException("El servidor no devolvió un token")

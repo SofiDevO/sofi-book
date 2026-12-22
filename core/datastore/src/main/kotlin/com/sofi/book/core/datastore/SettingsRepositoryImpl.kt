@@ -16,7 +16,6 @@ import com.sofi.book.core.model.AppBackground
 import com.sofi.book.core.model.ReaderSettings
 import com.sofi.book.core.model.ReaderTheme
 import com.sofi.book.core.model.ThemeMode
-import com.sofi.book.core.network.DEFAULT_SERVER_URL
 import com.sofi.book.core.network.normalizeServerUrl
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -70,7 +69,7 @@ class SettingsRepositoryImpl @Inject constructor(
     }
 
     override fun observeServerUrl(): Flow<String> = dataStore.data.map { prefs ->
-        prefs[SettingsKeys.serverUrl] ?: DEFAULT_SERVER_URL
+        prefs[SettingsKeys.serverUrl].orEmpty()
     }
 
     override suspend fun setServerUrl(url: String) {

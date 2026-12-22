@@ -8,7 +8,6 @@ import androidx.datastore.preferences.core.edit
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import dagger.hilt.android.qualifiers.ApplicationContext
-import com.sofi.book.core.network.DEFAULT_SERVER_URL
 import com.sofi.book.core.network.SessionStore
 import com.sofi.book.core.network.normalizeServerUrl
 import javax.inject.Inject
@@ -44,7 +43,7 @@ class SecureSessionStore @Inject constructor(
         cachedServerUrl?.let { return it }
         val stored = runBlocking {
             dataStore.data.first()[SettingsKeys.serverUrl]
-        } ?: DEFAULT_SERVER_URL
+        }.orEmpty()
         val normalized = stored.normalizeServerUrl()
         cachedServerUrl = normalized
         return normalized

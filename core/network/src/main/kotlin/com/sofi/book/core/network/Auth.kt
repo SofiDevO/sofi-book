@@ -103,7 +103,9 @@ class TokenAuthenticator @Inject constructor(
      * petición. Solo funciona mientras el proceso conserva la cookie.
      */
     private fun refreshWithCookie(): String? {
-        val url = sessionStore.serverUrl().normalizeServerUrl() + "api/v1/auth/refresh"
+        val baseUrl = sessionStore.serverUrl().normalizeServerUrl()
+        if (baseUrl.isEmpty()) return null
+        val url = baseUrl + "api/v1/auth/refresh"
         val request = Request.Builder()
             .url(url)
             .post("{}".toRequestBody("application/json".toMediaType()))
@@ -130,7 +132,9 @@ class TokenAuthenticator @Inject constructor(
      */
     private fun refreshWithStoredToken(): String? {
         val stored = sessionStore.refreshToken() ?: return null
-        val url = sessionStore.serverUrl().normalizeServerUrl() + "api/v1/auth/refresh"
+        val baseUrl = sessionStore.serverUrl().normalizeServerUrl()
+        if (baseUrl.isEmpty()) return null
+        val url = baseUrl + "api/v1/auth/refresh"
         val payload = buildJsonObject { put("refreshToken", stored) }.toString()
         val request = Request.Builder()
             .url(url)

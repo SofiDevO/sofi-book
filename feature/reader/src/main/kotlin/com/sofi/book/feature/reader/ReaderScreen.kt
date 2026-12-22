@@ -340,7 +340,9 @@ fun ReaderScreen(
                         session,
                         Modifier
                             .fillMaxSize()
-                            .statusBarsPadding(),
+                            .statusBarsPadding()
+                            // Margen extra para que el texto no quede pegado a la barra de estado.
+                            .padding(top = 12.dp),
                     )
 
                     // En cómics y PDF el motor (pager/PDFView con pinch-zoom)
@@ -955,7 +957,7 @@ private fun ReaderSettingsPanel(
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Animación al pasar página", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            text = "Page-curl al tocar los bordes o deslizar (solo EPUB)",
+                            text = "Page-curl en EPUB y deslizamiento en cómics al tocar o deslizar",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

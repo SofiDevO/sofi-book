@@ -24,6 +24,7 @@ class ApiProvider @Inject constructor(
 
     fun api(): BookOrbitApi {
         val baseUrl = sessionStore.serverUrl().normalizeServerUrl()
+        require(baseUrl.isNotEmpty()) { "Configura primero la URL del servidor" }
         cached?.let { (url, api) -> if (url == baseUrl) return api }
 
         val api = Retrofit.Builder()

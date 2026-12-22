@@ -20,8 +20,9 @@ logros, marcadores y subrayados sincronizados con el servidor.
 - **Gestos**: toca los bordes para pasar página, el centro para mostrar u
   ocultar las barras; arrastra en el borde izquierdo para el brillo y en el
   derecho para el tamaño de letra.
-- **Animación de cambio de página (page-curl)** en EPUB/KEPUB, siguiendo el
-  dedo en vivo. Se puede activar o desactivar en los ajustes de lectura.
+- **Animación de cambio de página**: page-curl en EPUB/KEPUB (siguiendo el
+  dedo en vivo) y deslizamiento animado en cómics. Se puede activar o
+  desactivar en los ajustes de lectura.
 - **Caffeine**: mantiene la pantalla encendida solo mientras está activo.
 - **Marcadores** y **subrayados** guardados en BookOrbit.
 
@@ -63,7 +64,7 @@ logros, marcadores y subrayados sincronizados con el servidor.
 |---|---|
 | Nombre | sofi-book |
 | Paquete | `com.sofi.book` |
-| Versión | 1.0.0 |
+| Versión | 1.0.4 |
 | Plataforma | Android 8.0 (API 26) o superior |
 | SDK objetivo | API 35 |
 | Lenguaje | Kotlin |

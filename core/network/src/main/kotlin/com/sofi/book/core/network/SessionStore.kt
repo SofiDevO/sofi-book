@@ -29,13 +29,15 @@ interface SessionStore {
 }
 
 fun String.normalizeServerUrl(): String {
-    val trimmed = trim().ifBlank { DEFAULT_SERVER_URL }
-    val withScheme = if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+    val trimmed = trim()
+    if (trimmed.isEmpty()) return ""
+    val withScheme = if (
+        trimmed.startsWith("http://", ignoreCase = true) ||
+        trimmed.startsWith("https://", ignoreCase = true)
+    ) {
         trimmed
     } else {
         "https://$trimmed"
     }
     return withScheme.trimEnd('/') + "/"
 }
-
-const val DEFAULT_SERVER_URL: String = "https://books.sofidev.top/"
