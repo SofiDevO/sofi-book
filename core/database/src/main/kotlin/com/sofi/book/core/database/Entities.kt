@@ -33,6 +33,18 @@ data class BookEntity(
     val progressPercent: Double = 0.0,
     val pageNumber: Int? = null,
     val lastReadAt: String? = null,
+    val publisher: String? = null,
+    val publishedYear: Int? = null,
+    val language: String? = null,
+    val isbn10: String? = null,
+    val isbn13: String? = null,
+    val pageCount: Int? = null,
+    val genres: String? = null,
+    val tags: String? = null,
+    /** Última calificación y estado conocidos del servidor (para abrir sin red). */
+    val rating: Double? = null,
+    val readStatus: String? = null,
+    val detailCachedAt: Long? = null,
 )
 
 @Entity(tableName = "book_files", indices = [Index("bookId")])

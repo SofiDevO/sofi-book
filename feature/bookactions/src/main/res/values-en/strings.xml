@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="actions_menu_title">Book actions</string>
+    <string name="actions_read">Read</string>
+    <string name="actions_details">Book details</string>
+    <string name="actions_download">Download</string>
+    <string name="actions_remove_download">Remove download</string>
+    <string name="actions_set_status">Set status</string>
+    <string name="actions_organize">Organize in collection</string>
+    <string name="actions_metadata">Edit metadata</string>
+    <string name="actions_bookmarks">Bookmarks</string>
+    <string name="actions_send_email">Send by email</string>
+    <string name="actions_delete_server">Delete from server</string>
+    <string name="actions_cancel">Cancel</string>
+    <string name="actions_save">Save</string>
+    <string name="actions_delete">Delete</string>
+    <string name="actions_edit">Edit</string>
+    <string name="actions_back">Back</string>
+
+    <string name="status_unread">Unread</string>
+    <string name="status_want_to_read">Want to read</string>
+    <string name="status_reading">Reading</string>
+    <string name="status_on_hold">On hold</string>
+    <string name="status_rereading">Rereading</string>
+    <string name="status_read">Read</string>
+    <string name="status_skimmed">Skimmed</string>
+    <string name="status_abandoned">Abandoned</string>
+
+    <string name="organize_title">Add to collection</string>
+    <string name="organize_empty">You don’t have any collections yet. Create one below.</string>
+    <string name="organize_new_label">New collection</string>
+    <string name="organize_create">Create and add</string>
+    <string name="organize_member">Added</string>
+
+    <string name="metadata_title">Edit metadata</string>
+    <string name="metadata_title_label">Title</string>
+    <string name="metadata_subtitle_label">Subtitle</string>
+    <string name="metadata_authors_label">Authors (comma-separated)</string>
+    <string name="metadata_description_label">Synopsis</string>
+    <string name="metadata_publisher_label">Publisher</string>
+    <string name="metadata_year_label">Publication year</string>
+    <string name="metadata_language_label">Language</string>
+    <string name="metadata_series_label">Series</string>
+    <string name="metadata_series_index_label">Series number</string>
+    <string name="metadata_isbn_label">ISBN</string>
+    <string name="metadata_pages_label">Pages</string>
+    <string name="metadata_genres_label">Genres (comma-separated)</string>
+    <string name="metadata_tags_label">Tags (comma-separated)</string>
+
+    <string name="bookmarks_title">Bookmarks</string>
+    <string name="bookmarks_empty">This book has no bookmarks.</string>
+    <string name="bookmark_title_label">Title</string>
+    <string name="bookmark_note_label">Note</string>
+    <string name="bookmark_edit_title">Edit bookmark</string>
+
+    <string name="delete_server_title">Delete from server</string>
+    <string name="delete_server_message">Delete “%1$s” from BookOrbit? Its local download will be removed too.</string>
+</resources>

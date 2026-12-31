@@ -29,4 +29,11 @@
     <string name="explore_books_fallback">Libros</string>
     <string name="explore_no_books_title">Sin libros</string>
     <string name="explore_no_books_message">Esta entrada no tiene libros visibles.</string>
+    <string name="explore_category_collections">Colecciones</string>
+    <string name="explore_category_scopes">Alcances</string>
+    <string name="explore_collection_new">Nueva colección</string>
+    <string name="explore_collection_name">Nombre</string>
+    <string name="explore_collection_description">Descripción (opcional)</string>
+    <string name="explore_collection_create">Crear</string>
+    <string name="explore_collection_cancel">Cancelar</string>
 </resources>

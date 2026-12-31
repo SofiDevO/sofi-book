@@ -10,6 +10,7 @@ import com.sofi.book.core.domain.DeleteDownloadUseCase
 import com.sofi.book.core.domain.DownloadBookUseCase
 import com.sofi.book.core.domain.GetBookUseCase
 import com.sofi.book.core.domain.GetSimilarBooksUseCase
+import com.sofi.book.core.domain.ObserveConnectivityUseCase
 import com.sofi.book.core.domain.ObserveLibrariesUseCase
 import com.sofi.book.core.domain.ObserveLibraryUseCase
 import com.sofi.book.core.domain.RefreshLibraryUseCase
@@ -39,9 +40,14 @@ data class LibraryUiState(
     val selectedLibraryId: Long? = null,
     val query: String = "",
     val error: String? = null,
+    val online: Boolean = true,
 ) {
+    /** Sin conexión solo se muestran los libros que se pueden abrir sin red. */
+    val availableBooks: List<Book>
+        get() = if (online) books else books.filter { it.downloaded }
+
     val visibleBooks: List<Book>
-        get() = books.filter { book ->
+        get() = availableBooks.filter { book ->
             val matchesLibrary = selectedLibraryId == null || book.libraryId == selectedLibraryId
             val matchesQuery = query.isBlank() ||
                 book.title.contains(query, ignoreCase = true) ||
@@ -51,20 +57,30 @@ data class LibraryUiState(
 
     /** Contador del chip: el del servidor o, si falta, los libros locales. */
     fun countFor(library: Library): Int =
-        library.bookCount ?: books.count { it.libraryId == library.id }
+        if (online) {
+            library.bookCount ?: books.count { it.libraryId == library.id }
+        } else {
+            availableBooks.count { it.libraryId == library.id }
+        }
 }
 
 @HiltViewModel
 class LibraryViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
     observeLibrary: ObserveLibraryUseCase,
     observeLibraries: ObserveLibrariesUseCase,
+    observeConnectivity: ObserveConnectivityUseCase,
     private val refreshLibrary: RefreshLibraryUseCase,
     private val downloadBook: DownloadBookUseCase,
     private val deleteDownload: DeleteDownloadUseCase,
     private val setBookStatus: SetBookStatusUseCase,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(LibraryUiState())
+    private val _state = MutableStateFlow(
+        LibraryUiState(
+            selectedLibraryId = savedStateHandle.get<Long>("libraryId")?.takeIf { it > 0L },
+        ),
+    )
     val state: StateFlow<LibraryUiState> = _state.asStateFlow()
 
     init {
@@ -76,6 +92,18 @@ class LibraryViewModel @Inject constructor(
         viewModelScope.launch {
             observeLibraries().collect { libraries ->
                 _state.update { it.copy(libraries = libraries) }
+            }
+        }
+        viewModelScope.launch {
+            observeConnectivity().collect { online ->
+                _state.update { it.copy(online = online) }
+            }
+        }
+        viewModelScope.launch {
+            savedStateHandle.getStateFlow("libraryId", -1L).collect { libraryId ->
+                if (libraryId > 0L) {
+                    _state.update { it.copy(selectedLibraryId = libraryId) }
+                }
             }
         }
         refresh()

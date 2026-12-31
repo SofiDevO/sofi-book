@@ -9,13 +9,17 @@ import com.sofi.book.core.common.AppMessages
 import com.sofi.book.core.model.Achievement
 import com.sofi.book.core.model.AuthorSummary
 import com.sofi.book.core.model.Book
+import com.sofi.book.core.model.BookCollection
 import com.sofi.book.core.model.BookFile
+import com.sofi.book.core.model.Bookmark
 import com.sofi.book.core.model.BrowseCounts
 import com.sofi.book.core.model.GenreSummary
 import com.sofi.book.core.model.Library
 import com.sofi.book.core.model.MediaType
+import com.sofi.book.core.model.ReadStatus
 import com.sofi.book.core.model.ReadingProgress
 import com.sofi.book.core.model.SeriesSummary
+import com.sofi.book.core.model.SmartScopeSummary
 import com.sofi.book.core.model.User
 import com.sofi.book.core.model.UserStats
 import com.sofi.book.core.network.AchievementItemDto
@@ -23,17 +27,27 @@ import com.sofi.book.core.network.AuthorSummaryDto
 import com.sofi.book.core.network.BookCardDto
 import com.sofi.book.core.network.BookDto
 import com.sofi.book.core.network.BookFileDto
+import com.sofi.book.core.network.BookmarkDto
 import com.sofi.book.core.network.BrowseCountsDto
+import com.sofi.book.core.network.CollectionDto
 import com.sofi.book.core.network.CurrentlyReadingBookDto
 import com.sofi.book.core.network.LibraryDto
 import com.sofi.book.core.network.ProgressDto
 import com.sofi.book.core.network.SeriesSummaryDto
+import com.sofi.book.core.network.SmartScopeDto
 import com.sofi.book.core.network.TaxonomySummaryDto
 import com.sofi.book.core.network.UserDto
 import com.sofi.book.core.network.UserStatsSummaryDto
 import java.time.Instant
 
 private const val AUTHORS_SEPARATOR = "\u001F"
+private const val LIST_SEPARATOR = "\u001F"
+
+private fun List<String>.joinToEntity(): String =
+    map { it.trim() }.filter { it.isNotEmpty() }.distinct().joinToString(LIST_SEPARATOR)
+
+private fun String?.splitFromEntity(): List<String> =
+    this?.split(LIST_SEPARATOR)?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
 
 fun UserDto.toDomain(): User = User(
     id = id,
@@ -120,6 +134,11 @@ fun BookCardDto.toDomain(serverUrl: String): Book {
         sizeBytes = primary?.sizeBytes,
         progressPercent = readingProgress.normalizedProgress(),
         addedAt = addedAt,
+        publisher = publisher,
+        publishedYear = publishedYear,
+        language = language,
+        pageCount = pageCount,
+        genres = genres,
     )
 }
 
@@ -172,6 +191,17 @@ fun BookDto.toEntity(libraryId: Long?, serverUrl: String): BookEntity {
         progressPercent = readingProgress?.percentage.normalizedProgress(),
         pageNumber = readingProgress?.pageNumber ?: readingProgress?.text?.page,
         lastReadAt = lastReadAt,
+        publisher = publisher,
+        publishedYear = publishedYear,
+        language = language,
+        isbn10 = isbn10,
+        isbn13 = isbn13,
+        pageCount = pageCount,
+        genres = genres.joinToEntity(),
+        tags = tags.joinToEntity(),
+        rating = rating,
+        readStatus = readStatus?.key,
+        detailCachedAt = System.currentTimeMillis(),
     )
 }
 
@@ -192,6 +222,14 @@ fun BookEntity.toDomain(downloaded: Boolean = false): Book = Book(
     pageNumber = pageNumber,
     lastReadAt = lastReadAt,
     downloaded = downloaded,
+    publisher = publisher,
+    publishedYear = publishedYear,
+    language = language,
+    isbn10 = isbn10,
+    isbn13 = isbn13,
+    pageCount = pageCount,
+    genres = genres.splitFromEntity(),
+    tags = tags.splitFromEntity(),
 )
 
 fun ReadingProgressEntity.toDomain(): ReadingProgress = ReadingProgress(
@@ -284,3 +322,34 @@ internal fun resolveUrl(serverUrl: String, path: String?): String? {
     if (path.startsWith("http://") || path.startsWith("https://")) return path
     return serverUrl.trimEnd('/') + "/" + path.trimStart('/')
 }
+
+
+fun BookmarkDto.toDomain(): Bookmark = Bookmark(
+    id = id,
+    bookId = bookId,
+    cfi = cfi,
+    title = title,
+    note = note,
+    bookFileId = bookFileId,
+    pageIndex = pageIndex,
+    createdAt = createdAt,
+    updatedAt = updatedAt,
+)
+
+fun CollectionDto.toDomain(): BookCollection = BookCollection(
+    id = id,
+    name = name,
+    icon = icon,
+    description = description,
+    bookCount = bookCount,
+    memberCount = memberCount,
+    isPublic = isPublic,
+)
+
+fun SmartScopeDto.toDomain(): SmartScopeSummary = SmartScopeSummary(
+    id = id,
+    name = name,
+    icon = icon,
+    bookCount = bookCount ?: workCount ?: 0,
+    isPublic = isPublic,
+)

@@ -37,6 +37,8 @@ import com.sofi.book.core.designsystem.EmptyState
 import com.sofi.book.core.domain.DeleteDownloadUseCase
 import com.sofi.book.core.domain.ObserveDownloadsUseCase
 import com.sofi.book.core.model.Book
+import com.sofi.book.feature.bookactions.BookActionsHost
+import com.sofi.book.feature.bookactions.BookActionsViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -79,9 +81,11 @@ class DownloadsViewModel @Inject constructor(
 @Composable
 fun DownloadsScreen(
     onOpenBook: (Long) -> Unit,
+    onRead: (bookId: Long, fileId: Long, format: String) -> Unit = { _, _, _ -> },
     viewModel: DownloadsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val actions: BookActionsViewModel = hiltViewModel()
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -108,6 +112,7 @@ fun DownloadsScreen(
                         BookRow(
                             book = book,
                             onClick = { onOpenBook(book.id) },
+                            onLongClick = { actions.openMenu(book) },
                             modifier = Modifier.weight(1f),
                         )
                         Spacer(Modifier.width(4.dp))
@@ -124,4 +129,12 @@ fun DownloadsScreen(
             }
         }
     }
+
+    BookActionsHost(
+        viewModel = actions,
+        onRead = { book ->
+            book.fileId?.let { fileId -> onRead(book.id, fileId, book.format.name) }
+        },
+        onOpenDetails = { onOpenBook(it.id) },
+    )
 }

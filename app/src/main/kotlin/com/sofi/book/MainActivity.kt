@@ -60,6 +60,7 @@ import com.sofi.book.feature.explore.navigateToExplore
 import com.sofi.book.feature.downloads.DownloadsScreen
 import com.sofi.book.feature.library.BOOK_DETAIL_ROUTE
 import com.sofi.book.feature.library.LIBRARY_ROUTE
+import com.sofi.book.feature.library.navigateToLibrary
 import com.sofi.book.feature.library.libraryGraph
 import com.sofi.book.feature.library.navigateToBook
 import com.sofi.book.feature.reader.READER_ROUTE
@@ -210,11 +211,20 @@ private fun SofiBookNavHost() {
                 DashboardScreen(
                     onBookClick = navController::navigateToBook,
                     onExplore = { category -> navController.navigateToExplore(category) },
+                    onRead = { bookId, fileId, format ->
+                        navController.navigateToReader(bookId, fileId, format)
+                    },
+                    onLibraryClick = { libraryId ->
+                        navController.navigateToLibrary(libraryId)
+                    },
                 )
             }
             exploreGraph(
                 navController = navController,
                 onBookClick = navController::navigateToBook,
+                onRead = { bookId, fileId, format ->
+                    navController.navigateToReader(bookId, fileId, format)
+                },
             )
             libraryGraph(
                 navController = navController,
@@ -225,7 +235,12 @@ private fun SofiBookNavHost() {
             )
             readerGraph(onBack = { navController.popBackStack() })
             composable(DOWNLOADS_ROUTE) {
-                DownloadsScreen(onOpenBook = navController::navigateToBook)
+                DownloadsScreen(
+                    onOpenBook = navController::navigateToBook,
+                    onRead = { bookId, fileId, format ->
+                        navController.navigateToReader(bookId, fileId, format)
+                    },
+                )
             }
             composable(STATS_ROUTE) { StatsScreen() }
             composable(SETTINGS_ROUTE) {

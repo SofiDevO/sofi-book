@@ -1,8 +1,10 @@
 package com.sofi.book.feature.explore
 
 import android.net.Uri
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,7 +30,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -39,9 +44,13 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,6 +74,8 @@ import com.sofi.book.core.model.Book
 import com.sofi.book.core.model.BrowseCounts
 import com.sofi.book.core.model.ExploreKind
 import com.sofi.book.core.model.SeriesSummary
+import com.sofi.book.feature.bookactions.BookActionsHost
+import com.sofi.book.feature.bookactions.BookActionsViewModel
 import kotlin.math.roundToInt
 
 const val EXPLORE_ROUTE = "explore?category={category}"
@@ -81,6 +92,7 @@ fun NavController.navigateToExploreBooks(kind: ExploreKind, id: Long, name: Stri
 fun NavGraphBuilder.exploreGraph(
     navController: NavController,
     onBookClick: (Long) -> Unit,
+    onRead: (bookId: Long, fileId: Long, format: String) -> Unit = { _, _, _ -> },
 ) {
     composable(
         route = EXPLORE_ROUTE,
@@ -116,6 +128,7 @@ fun NavGraphBuilder.exploreGraph(
         ExploreBooksScreen(
             onBack = { navController.popBackStack() },
             onBookClick = onBookClick,
+            onRead = onRead,
         )
     }
 }
@@ -129,6 +142,7 @@ fun ExploreScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val entries = state.entries
+    var showCreateDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -151,6 +165,8 @@ fun ExploreScreen(
                 counts = state.counts,
                 selected = state.category,
                 onSelect = viewModel::selectCategory,
+                collectionCount = state.collections.size,
+                scopeCount = state.smartScopes.size,
             )
             OutlinedTextField(
                 value = state.query,
@@ -190,6 +206,32 @@ fun ExploreScreen(
                 )
             }
             Spacer(Modifier.height(8.dp))
+
+            if (state.category == CATEGORY_COLLECTIONS) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Button(onClick = { viewModel.clearCollectionError(); showCreateDialog = true }) {
+                        Icon(Icons.Default.Add, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.explore_collection_new))
+                    }
+                    state.collectionError?.let { error ->
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            text = error,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+            }
 
             val isSeriesCategory = state.category == CATEGORY_SERIES ||
                 state.category == CATEGORY_MAGAZINES
@@ -253,6 +295,51 @@ fun ExploreScreen(
             }
         }
     }
+
+    if (showCreateDialog) {
+        var name by remember { mutableStateOf("") }
+        var description by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showCreateDialog = false },
+            title = { Text(stringResource(R.string.explore_collection_new)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text(stringResource(R.string.explore_collection_name)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = description,
+                        onValueChange = { description = it },
+                        label = { Text(stringResource(R.string.explore_collection_description)) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.createNewCollection(
+                            name.trim(),
+                            description.trim().ifBlank { null },
+                        )
+                        showCreateDialog = false
+                    },
+                    enabled = name.isNotBlank() && !state.creatingCollection,
+                ) {
+                    Text(stringResource(R.string.explore_collection_create))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCreateDialog = false }) {
+                    Text(stringResource(R.string.explore_collection_cancel))
+                }
+            },
+        )
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -261,12 +348,16 @@ private fun CategoryChips(
     counts: BrowseCounts?,
     selected: String,
     onSelect: (String) -> Unit,
+    collectionCount: Int,
+    scopeCount: Int,
 ) {
     val categories = listOf(
         CATEGORY_AUTHORS to (stringResource(R.string.explore_category_authors) to (counts?.authors ?: 0)),
         CATEGORY_SERIES to (stringResource(R.string.explore_category_series) to (counts?.bookSeriesCount ?: 0)),
         CATEGORY_MAGAZINES to (stringResource(R.string.explore_category_magazines) to (counts?.magazineCount ?: 0)),
         CATEGORY_GENRES to (stringResource(R.string.explore_category_genres) to (counts?.genreCount ?: 0)),
+        CATEGORY_COLLECTIONS to (stringResource(R.string.explore_category_collections) to collectionCount),
+        CATEGORY_SCOPES to (stringResource(R.string.explore_category_scopes) to scopeCount),
     )
     FlowRow(
         modifier = Modifier
@@ -500,9 +591,11 @@ private fun ExploreEntryRow(entry: ExploreEntry, onClick: () -> Unit) {
 fun ExploreBooksScreen(
     onBack: () -> Unit,
     onBookClick: (Long) -> Unit,
+    onRead: (bookId: Long, fileId: Long, format: String) -> Unit = { _, _, _ -> },
     viewModel: ExploreBooksViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val actions: BookActionsViewModel = hiltViewModel()
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -546,16 +639,39 @@ fun ExploreBooksScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 items(state.books, key = { it.id }) { book ->
-                    ExploreBookTile(book = book, onClick = { onBookClick(book.id) })
+                    ExploreBookTile(
+                        book = book,
+                        onClick = { onBookClick(book.id) },
+                        onLongClick = { actions.openMenu(book) },
+                    )
                 }
             }
         }
     }
+
+    BookActionsHost(
+        viewModel = actions,
+        onRead = { book ->
+            book.fileId?.let { fileId -> onRead(book.id, fileId, book.format.name) }
+        },
+        onOpenDetails = { onBookClick(it.id) },
+        onBookChanged = viewModel::load,
+    )
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ExploreBookTile(book: Book, onClick: () -> Unit) {
-    Column(modifier = Modifier.clickable(onClick = onClick)) {
+private fun ExploreBookTile(
+    book: Book,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
+    Column(
+        modifier = Modifier.combinedClickable(
+            onClick = onClick,
+            onLongClick = onLongClick,
+        ),
+    ) {
         BookCover(
             book = book,
             modifier = Modifier

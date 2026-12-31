@@ -33,6 +33,8 @@ import com.sofi.book.core.domain.StatsRepository
 import com.sofi.book.core.model.Achievement
 import com.sofi.book.core.model.Book
 import com.sofi.book.core.model.BookDetail
+import com.sofi.book.core.model.BookMetadataUpdate
+import com.sofi.book.core.model.Bookmark
 import com.sofi.book.core.model.DashboardData
 import com.sofi.book.core.model.DashboardShelf
 import com.sofi.book.core.model.DiversitySummary
@@ -60,6 +62,7 @@ import com.sofi.book.core.network.BrowseCountsDto
 import com.sofi.book.core.network.CreateAnnotationRequest
 import com.sofi.book.core.network.CreateBookmarkRequest
 import com.sofi.book.core.network.CurrentlyReadingWidgetDto
+import com.sofi.book.core.network.DeleteBooksRequest
 import com.sofi.book.core.network.DashboardScrollerBatchRequest
 import com.sofi.book.core.network.DashboardScrollerBatchResponse
 import com.sofi.book.core.network.DashboardScrollerItemRequest
@@ -98,11 +101,13 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.combine as combineFlows
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
@@ -276,7 +281,7 @@ class BookRepositoryImpl @Inject constructor(
 
     override suspend fun getBook(bookId: Long): AppResult<BookDetail> =
         withContext(dispatchers.io) {
-            safeCall {
+            val networkResult = safeCall {
                 val api = apiProvider.api()
                 val dto = api.book(bookId)
 
@@ -295,10 +300,15 @@ class BookRepositoryImpl @Inject constructor(
                 val entity = dto.toEntity(libraryId = null, serverUrl = sessionStore.serverUrl())
                     .let { base ->
                         val progress = best?.takeIf { it.updatedAt > 0L || it.percentage > 0.0 }
-                        if (progress == null) base else base.copy(
+                        val withProgress = if (progress == null) base else base.copy(
                             progressPercent = progress.percentage,
                             pageNumber = progress.pageNumber,
                             lastReadAt = Instant.ofEpochMilli(progress.updatedAt).toString(),
+                        )
+                        withProgress.copy(
+                            rating = dto.rating ?: dto.ratingExact,
+                            readStatus = dto.readStatus?.key,
+                            detailCachedAt = System.currentTimeMillis(),
                         )
                     }
                 bookDao.upsertAll(listOf(entity))
@@ -308,11 +318,45 @@ class BookRepositoryImpl @Inject constructor(
                 BookDetail(
                     book = entity.toDomain(downloaded = downloaded),
                     files = files.map { it.toDomain() },
-                    rating = dto.rating,
+                    rating = dto.rating ?: dto.ratingExact,
                     readStatus = dto.readStatus,
                 )
             }
+            if (networkResult is AppResult.Success) {
+                networkResult
+            } else {
+                cachedBookDetail(bookId)?.let { AppResult.Success(it) } ?: networkResult
+            }
         }
+
+    /** Ficha cacheada en Room para abrir libros descargados sin conexión. */
+    private suspend fun cachedBookDetail(bookId: Long): BookDetail? {
+        val entity = bookDao.getById(bookId) ?: return null
+        val files = bookFileDao.getByBook(bookId)
+        val localProgress = progressRepository.latestForBook(bookId)
+        val bookEntity = if (localProgress != null &&
+            (localProgress.updatedAt > 0L || localProgress.percentage > 0.0)
+        ) {
+            entity.copy(
+                progressPercent = localProgress.percentage,
+                pageNumber = localProgress.pageNumber ?: entity.pageNumber,
+                lastReadAt = if (localProgress.updatedAt > 0L) {
+                    Instant.ofEpochMilli(localProgress.updatedAt).toString()
+                } else {
+                    entity.lastReadAt
+                },
+            )
+        } else {
+            entity
+        }
+        val downloaded = downloadDao.getByBook(bookId).isNotEmpty()
+        return BookDetail(
+            book = bookEntity.toDomain(downloaded = downloaded),
+            files = files.map { it.toDomain() },
+            rating = entity.rating,
+            readStatus = ReadStatus.fromKey(entity.readStatus),
+        )
+    }
 
     override suspend fun setRating(bookId: Long, rating: Double?): AppResult<Unit> =
         withContext(dispatchers.io) {
@@ -321,6 +365,7 @@ class BookRepositoryImpl @Inject constructor(
                     bookId,
                     PersonalRatingRequest(rating?.let { JsonPrimitive(it) } ?: JsonNull),
                 )
+                bookDao.updateRating(bookId, rating)
             }
         }
 
@@ -328,6 +373,7 @@ class BookRepositoryImpl @Inject constructor(
         withContext(dispatchers.io) {
             safeCall {
                 apiProvider.api().setReadStatus(bookId, SetReadStatusRequest(status.key))
+                bookDao.updateReadStatus(bookId, status.key)
             }
         }
 
@@ -355,7 +401,99 @@ class BookRepositoryImpl @Inject constructor(
                     .map { it.toEntity(libraryId, serverUrl).toDomain() }
             }
         }
+
+    override suspend fun updateMetadata(
+        bookId: Long,
+        update: BookMetadataUpdate,
+    ): AppResult<Unit> = withContext(dispatchers.io) {
+        safeCall {
+            val isbn = update.isbn
+                ?.filter { it.isDigit() || it == 'X' || it == 'x' }
+                ?.ifBlank { null }
+            val body = buildJsonObject {
+                put("title", update.title.trim())
+                put("subtitle", update.subtitle.nullableJsonText())
+                put("authors", update.authors.toJsonStringArray())
+                put("description", update.description.nullableJsonText(trim = false))
+                put("publisher", update.publisher.nullableJsonText())
+                put("publishedYear", update.publishedYear?.let { JsonPrimitive(it) } ?: JsonNull)
+                put("language", update.language.nullableJsonText())
+                put("seriesName", update.seriesName.nullableJsonText())
+                put("seriesIndex", update.seriesIndex.nullableJsonText())
+                put(
+                    "isbn10",
+                    when {
+                        isbn == null -> JsonNull
+                        isbn.length == 10 -> JsonPrimitive(isbn)
+                        else -> JsonNull
+                    },
+                )
+                put(
+                    "isbn13",
+                    when {
+                        isbn == null -> JsonNull
+                        isbn.length == 13 -> JsonPrimitive(isbn)
+                        isbn.length != 10 -> JsonPrimitive(isbn)
+                        else -> JsonNull
+                    },
+                )
+                put("pageCount", update.pageCount?.takeIf { it > 0 }?.let { JsonPrimitive(it) } ?: JsonNull)
+                put("genres", update.genres.toJsonStringArray())
+                put("tags", update.tags.toJsonStringArray())
+            }
+            val response = apiProvider.api().updateBookMetadata(bookId, body)
+            val existing = bookDao.getById(bookId)
+            val serverUrl = sessionStore.serverUrl()
+            val base = response.toEntity(existing?.libraryId, serverUrl)
+            val saved = base.copy(
+                libraryId = existing?.libraryId ?: base.libraryId,
+                progressPercent = existing?.progressPercent ?: base.progressPercent,
+                pageNumber = existing?.pageNumber ?: base.pageNumber,
+                lastReadAt = existing?.lastReadAt ?: base.lastReadAt,
+                rating = response.rating ?: response.ratingExact,
+                readStatus = response.readStatus?.key,
+                detailCachedAt = System.currentTimeMillis(),
+            )
+            bookDao.upsertAll(listOf(saved))
+            bookFileDao.upsertAll(response.files.map { it.toEntity(response.id) })
+            Unit
+        }
+    }
+
+    override suspend fun deleteFromServer(bookId: Long): AppResult<Unit> =
+        withContext(dispatchers.io) {
+            safeCall {
+                apiProvider.api().deleteBooks(DeleteBooksRequest(listOf(bookId)))
+                downloadDao.getByBook(bookId).forEach { row ->
+                    runCatching { File(row.localPath).delete() }
+                }
+                downloadDao.deleteByBook(bookId)
+                bookFileDao.deleteByBook(bookId)
+                bookDao.deleteById(bookId)
+                Unit
+            }
+        }
+
+    override suspend fun sendByEmail(bookId: Long): AppResult<Unit> =
+        withContext(dispatchers.io) {
+            safeCall {
+                apiProvider.api().quickSendBook(bookId)
+                Unit
+            }
+        }
 }
+
+private fun String?.nullableJsonText(trim: Boolean = true): JsonElement {
+    val value = if (trim) this?.trim() else this?.trim()?.takeIf { it.isNotEmpty() } ?: return JsonNull
+    return if (value.isNullOrEmpty()) JsonNull else JsonPrimitive(value)
+}
+
+private fun List<String>.toJsonStringArray(): JsonArray = JsonArray(
+    map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .distinct()
+        .map { JsonPrimitive(it) }
+)
 
 @Singleton
 class DownloadRepositoryImpl @Inject constructor(
@@ -369,8 +507,9 @@ class DownloadRepositoryImpl @Inject constructor(
     private val booksDir = File(context.filesDir, "books")
 
     override fun observeDownloads(): Flow<List<Book>> =
-        downloadDao.observeAll().map { rows ->
-            rows.mapNotNull { row -> bookDao.getById(row.bookId)?.toDomain(downloaded = true) }
+        combine(downloadDao.observeAll(), bookDao.observeAll()) { rows, books ->
+            val byId = books.associateBy { it.id }
+            rows.mapNotNull { row -> byId[row.bookId]?.toDomain(downloaded = true) }
         }
 
     override suspend fun download(
@@ -963,6 +1102,11 @@ class ReadingMarksRepositoryImpl @Inject constructor(
     private val dispatchers: DispatchersProvider,
 ) : ReadingMarksRepository {
 
+    override suspend fun bookmarks(bookId: Long): AppResult<List<Bookmark>> =
+        withContext(dispatchers.io) {
+            safeCall { apiProvider.api().bookmarks(bookId).map { it.toDomain() } }
+        }
+
     override suspend fun createBookmark(
         bookId: Long,
         fileId: Long,
@@ -981,6 +1125,33 @@ class ReadingMarksRepositoryImpl @Inject constructor(
             Unit
         }
     }
+
+    override suspend fun updateBookmark(
+        bookId: Long,
+        bookmarkId: Long,
+        title: String,
+        note: String?,
+    ): AppResult<Unit> = withContext(dispatchers.io) {
+        safeCall {
+            val body = buildJsonObject {
+                put("title", JsonPrimitive(title.trim()))
+                put(
+                    "note",
+                    note?.trim()?.takeIf { it.isNotEmpty() }?.let { JsonPrimitive(it) } ?: JsonNull,
+                )
+            }
+            apiProvider.api().updateBookmark(bookId, bookmarkId, body)
+            Unit
+        }
+    }
+
+    override suspend fun deleteBookmark(bookId: Long, bookmarkId: Long): AppResult<Unit> =
+        withContext(dispatchers.io) {
+            safeCall {
+                apiProvider.api().deleteBookmark(bookId, bookmarkId)
+                Unit
+            }
+        }
 
     override suspend fun createHighlight(
         bookId: Long,

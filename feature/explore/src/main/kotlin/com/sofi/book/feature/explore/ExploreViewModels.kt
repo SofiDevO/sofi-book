@@ -6,18 +6,23 @@ import androidx.lifecycle.viewModelScope
 import com.sofi.book.core.common.AppResult
 import com.sofi.book.core.common.getOrNull
 import com.sofi.book.core.common.userMessage
+import com.sofi.book.core.domain.CreateCollectionUseCase
 import com.sofi.book.core.domain.LoadAuthorsUseCase
 import com.sofi.book.core.domain.LoadBrowseCountsUseCase
+import com.sofi.book.core.domain.LoadCollectionsUseCase
 import com.sofi.book.core.domain.LoadExploreBooksUseCase
 import com.sofi.book.core.domain.LoadGenresUseCase
 import com.sofi.book.core.domain.LoadSeriesUseCase
+import com.sofi.book.core.domain.LoadSmartScopesUseCase
 import com.sofi.book.core.model.AuthorSummary
 import com.sofi.book.core.model.Book
+import com.sofi.book.core.model.BookCollection
 import com.sofi.book.core.model.BrowseCounts
 import com.sofi.book.core.model.BrowseQuery
 import com.sofi.book.core.model.ExploreKind
 import com.sofi.book.core.model.GenreSummary
 import com.sofi.book.core.model.SeriesSummary
+import com.sofi.book.core.model.SmartScopeSummary
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -49,6 +54,10 @@ data class ExploreUiState(
     val authors: List<AuthorSummary> = emptyList(),
     val series: List<SeriesSummary> = emptyList(),
     val genres: List<GenreSummary> = emptyList(),
+    val collections: List<BookCollection> = emptyList(),
+    val smartScopes: List<SmartScopeSummary> = emptyList(),
+    val creatingCollection: Boolean = false,
+    val collectionError: String? = null,
 ) {
     val entries: List<ExploreEntry>
         get() {
@@ -72,6 +81,23 @@ data class ExploreUiState(
                         bookCount = it.bookCount,
                         lastAddedAt = it.lastAddedAt,
                         isPeriodical = true,
+                    )
+                }
+                CATEGORY_COLLECTIONS -> collections.map {
+                    ExploreEntry(
+                        id = it.id,
+                        name = it.name,
+                        bookCount = it.bookCount,
+                        lastAddedAt = null,
+                        authorsLine = it.description?.takeIf { d -> d.isNotBlank() },
+                    )
+                }
+                CATEGORY_SCOPES -> smartScopes.map {
+                    ExploreEntry(
+                        id = it.id,
+                        name = it.name,
+                        bookCount = it.bookCount,
+                        lastAddedAt = null,
                     )
                 }
                 else -> genres.map {
@@ -125,12 +151,16 @@ const val CATEGORY_AUTHORS = "authors"
 const val CATEGORY_SERIES = "series"
 const val CATEGORY_MAGAZINES = "magazines"
 const val CATEGORY_GENRES = "genres"
+const val CATEGORY_COLLECTIONS = "collections"
+const val CATEGORY_SCOPES = "scopes"
 
 /** Clave de categoría de la lista → tipo de entrada al abrir sus libros. */
 fun categoryKind(category: String): ExploreKind = when (category) {
     CATEGORY_SERIES -> ExploreKind.SERIES
     CATEGORY_MAGAZINES -> ExploreKind.MAGAZINE
     CATEGORY_GENRES -> ExploreKind.GENRE
+    CATEGORY_COLLECTIONS -> ExploreKind.COLLECTION
+    CATEGORY_SCOPES -> ExploreKind.SMART_SCOPE
     else -> ExploreKind.AUTHOR
 }
 
@@ -141,6 +171,9 @@ class ExploreViewModel @Inject constructor(
     private val loadAuthors: LoadAuthorsUseCase,
     private val loadSeries: LoadSeriesUseCase,
     private val loadGenres: LoadGenresUseCase,
+    private val loadCollections: LoadCollectionsUseCase,
+    private val loadSmartScopes: LoadSmartScopesUseCase,
+    private val createCollection: CreateCollectionUseCase,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(
@@ -151,6 +184,8 @@ class ExploreViewModel @Inject constructor(
     val state: StateFlow<ExploreUiState> = _state.asStateFlow()
 
     private var seriesLoaded = false
+    private var collectionsLoaded = false
+    private var scopesLoaded = false
 
     init {
         fetchCounts()
@@ -181,9 +216,65 @@ class ExploreViewModel @Inject constructor(
         when (category) {
             CATEGORY_AUTHORS -> if (_state.value.authors.isEmpty()) loadAuthorsList()
             CATEGORY_SERIES, CATEGORY_MAGAZINES -> if (!seriesLoaded) loadSeriesList()
+            CATEGORY_COLLECTIONS -> if (!collectionsLoaded) loadCollectionsList()
+            CATEGORY_SCOPES -> if (!scopesLoaded) loadScopesList()
             else -> if (_state.value.genres.isEmpty()) loadGenresList()
         }
     }
+
+    private fun loadCollectionsList() {
+        viewModelScope.launch {
+            _state.update { it.copy(loading = true, error = null) }
+            when (val result = loadCollections()) {
+                is AppResult.Success -> {
+                    collectionsLoaded = true
+                    _state.update { it.copy(loading = false, collections = result.value) }
+                }
+                is AppResult.Failure -> _state.update {
+                    it.copy(loading = false, error = result.error.userMessage())
+                }
+            }
+        }
+    }
+
+    private fun loadScopesList() {
+        viewModelScope.launch {
+            _state.update { it.copy(loading = true, error = null) }
+            when (val result = loadSmartScopes()) {
+                is AppResult.Success -> {
+                    scopesLoaded = true
+                    _state.update { it.copy(loading = false, smartScopes = result.value) }
+                }
+                is AppResult.Failure -> _state.update {
+                    it.copy(loading = false, error = result.error.userMessage())
+                }
+            }
+        }
+    }
+
+    fun createNewCollection(name: String, description: String? = null) {
+        if (name.isBlank()) return
+        viewModelScope.launch {
+            _state.update { it.copy(creatingCollection = true, collectionError = null) }
+            when (val result = createCollection(name, description)) {
+                is AppResult.Success -> _state.update {
+                    it.copy(
+                        creatingCollection = false,
+                        collectionError = null,
+                        collections = listOf(result.value) + it.collections,
+                    )
+                }
+                is AppResult.Failure -> _state.update {
+                    it.copy(
+                        creatingCollection = false,
+                        collectionError = result.error.userMessage(),
+                    )
+                }
+            }
+        }
+    }
+
+    fun clearCollectionError() = _state.update { it.copy(collectionError = null) }
 
     private fun loadAuthorsList() {
         viewModelScope.launch {

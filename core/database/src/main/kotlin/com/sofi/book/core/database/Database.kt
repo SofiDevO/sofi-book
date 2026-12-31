@@ -25,7 +25,7 @@ import javax.inject.Singleton
         UserStatsEntity::class,
         DashboardCacheEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class SofiBookDatabase : RoomDatabase() {
@@ -39,6 +39,26 @@ abstract class SofiBookDatabase : RoomDatabase() {
     abstract fun userStatsDao(): UserStatsDao
 
     abstract fun dashboardCacheDao(): DashboardCacheDao
+}
+
+/**
+ * v4: metadatos bibliográficos, calificación/estado y caché de detalle en
+ * `books` para poder abrir la ficha sin conexión.
+ */
+val MIGRATION_3_4: Migration = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `books` ADD COLUMN `publisher` TEXT")
+        db.execSQL("ALTER TABLE `books` ADD COLUMN `publishedYear` INTEGER")
+        db.execSQL("ALTER TABLE `books` ADD COLUMN `language` TEXT")
+        db.execSQL("ALTER TABLE `books` ADD COLUMN `isbn10` TEXT")
+        db.execSQL("ALTER TABLE `books` ADD COLUMN `isbn13` TEXT")
+        db.execSQL("ALTER TABLE `books` ADD COLUMN `pageCount` INTEGER")
+        db.execSQL("ALTER TABLE `books` ADD COLUMN `genres` TEXT")
+        db.execSQL("ALTER TABLE `books` ADD COLUMN `tags` TEXT")
+        db.execSQL("ALTER TABLE `books` ADD COLUMN `rating` REAL")
+        db.execSQL("ALTER TABLE `books` ADD COLUMN `readStatus` TEXT")
+        db.execSQL("ALTER TABLE `books` ADD COLUMN `detailCachedAt` INTEGER")
+    }
 }
 
 /**
@@ -80,7 +100,7 @@ object DatabaseModule {
         context,
         SofiBookDatabase::class.java,
         "sofi-book.db",
-    ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
+    ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
 
     @Provides
     fun provideLibraryDao(db: SofiBookDatabase): LibraryDao = db.libraryDao()

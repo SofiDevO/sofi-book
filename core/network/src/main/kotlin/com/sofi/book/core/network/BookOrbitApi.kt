@@ -1,5 +1,6 @@
 package com.sofi.book.core.network
 
+import kotlinx.serialization.json.JsonObject
 import okhttp3.ResponseBody
 import retrofit2.http.Body
 import retrofit2.http.DELETE
@@ -45,6 +46,18 @@ interface BookOrbitApi {
     @GET("api/v1/books/{id}")
     suspend fun book(@Path("id") bookId: Long): BookDto
 
+    @PATCH("api/v1/books/{id}/metadata")
+    suspend fun updateBookMetadata(
+        @Path("id") bookId: Long,
+        @Body body: JsonObject,
+    ): BookDto
+
+    @DELETE("api/v1/books")
+    suspend fun deleteBooks(@Body body: DeleteBooksRequest)
+
+    @POST("api/v1/email/send/quick/{bookId}")
+    suspend fun quickSendBook(@Path("bookId") bookId: Long)
+
     @GET("api/v1/books/{id}/progress")
     suspend fun bookProgress(@Path("id") bookId: Long): List<ProgressDto>
 
@@ -79,6 +92,13 @@ interface BookOrbitApi {
     suspend fun createBookmark(
         @Path("bookId") bookId: Long,
         @Body body: CreateBookmarkRequest,
+    ): BookmarkDto
+
+    @PATCH("api/v1/books/{bookId}/bookmarks/{bookmarkId}")
+    suspend fun updateBookmark(
+        @Path("bookId") bookId: Long,
+        @Path("bookmarkId") bookmarkId: Long,
+        @Body body: JsonObject,
     ): BookmarkDto
 
     @DELETE("api/v1/books/{bookId}/bookmarks/{bookmarkId}")
@@ -157,6 +177,37 @@ interface BookOrbitApi {
     suspend fun dashboardScrollers(
         @Body body: DashboardScrollerBatchRequest,
     ): DashboardScrollerBatchResponse
+
+    @GET("api/v1/collections")
+    suspend fun collections(@Query("bookIds") bookIds: String? = null): List<CollectionDto>
+
+    @POST("api/v1/collections")
+    suspend fun createCollection(@Body body: CreateCollectionRequest): CollectionDto
+
+    @GET("api/v1/collections/{id}/books")
+    suspend fun collectionBooks(
+        @Path("id") collectionId: Long,
+        @Query("page") page: Int = 0,
+        @Query("size") size: Int = 100,
+        @Query("q") q: String? = null,
+    ): BookCardsPageDto
+
+    @POST("api/v1/collections/{id}/books")
+    suspend fun addBooksToCollection(
+        @Path("id") collectionId: Long,
+        @Body body: CollectionBooksRequest,
+    ): CollectionDto
+
+    @GET("api/v1/smart-scopes")
+    suspend fun smartScopes(): List<SmartScopeDto>
+
+    @GET("api/v1/smart-scopes/{id}/books")
+    suspend fun smartScopeBooks(
+        @Path("id") smartScopeId: Long,
+        @Query("page") page: Int = 0,
+        @Query("size") size: Int = 100,
+        @Query("q") q: String? = null,
+    ): BookCardsPageDto
 
     @GET("api/v1/user-statistics/summary")
     suspend fun statsSummary(): UserStatsSummaryDto

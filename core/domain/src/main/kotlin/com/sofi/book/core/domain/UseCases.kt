@@ -5,7 +5,10 @@ import com.sofi.book.core.model.AppAppearance
 import com.sofi.book.core.model.Achievement
 import com.sofi.book.core.model.AuthorSummary
 import com.sofi.book.core.model.Book
+import com.sofi.book.core.model.BookCollection
 import com.sofi.book.core.model.BookDetail
+import com.sofi.book.core.model.BookMetadataUpdate
+import com.sofi.book.core.model.Bookmark
 import com.sofi.book.core.model.BrowseCounts
 import com.sofi.book.core.model.BrowseQuery
 import com.sofi.book.core.model.DashboardData
@@ -19,6 +22,7 @@ import com.sofi.book.core.model.ReaderSettings
 import com.sofi.book.core.model.ReadingProgress
 import com.sofi.book.core.model.ReadingSession
 import com.sofi.book.core.model.SeriesSummary
+import com.sofi.book.core.model.SmartScopeSummary
 import com.sofi.book.core.model.ThemeMode
 import com.sofi.book.core.model.User
 import com.sofi.book.core.model.UserStats
@@ -82,6 +86,21 @@ class SetReadingGoalUseCase @Inject constructor(private val repository: AuthRepo
 class GetSimilarBooksUseCase @Inject constructor(private val repository: BookRepository) {
     suspend operator fun invoke(book: Book): AppResult<List<Book>> =
         repository.similarBooks(book)
+}
+
+class UpdateBookMetadataUseCase @Inject constructor(private val repository: BookRepository) {
+    suspend operator fun invoke(bookId: Long, update: BookMetadataUpdate): AppResult<Unit> =
+        repository.updateMetadata(bookId, update)
+}
+
+class DeleteBookFromServerUseCase @Inject constructor(private val repository: BookRepository) {
+    suspend operator fun invoke(bookId: Long): AppResult<Unit> =
+        repository.deleteFromServer(bookId)
+}
+
+class SendBookByEmailUseCase @Inject constructor(private val repository: BookRepository) {
+    suspend operator fun invoke(bookId: Long): AppResult<Unit> =
+        repository.sendByEmail(bookId)
 }
 
 class ObserveDownloadsUseCase @Inject constructor(private val repository: DownloadRepository) {
@@ -172,6 +191,43 @@ class LoadGenresUseCase @Inject constructor(private val repository: ExploreRepos
 class LoadExploreBooksUseCase @Inject constructor(private val repository: ExploreRepository) {
     suspend operator fun invoke(kind: ExploreKind, id: Long): AppResult<Paged<Book>> =
         repository.books(kind, id)
+}
+
+class LoadCollectionsUseCase @Inject constructor(private val repository: ExploreRepository) {
+    suspend operator fun invoke(bookId: Long? = null): AppResult<List<BookCollection>> =
+        repository.collections(bookId)
+}
+
+class CreateCollectionUseCase @Inject constructor(private val repository: ExploreRepository) {
+    suspend operator fun invoke(name: String, description: String? = null): AppResult<BookCollection> =
+        repository.createCollection(name, description)
+}
+
+class AddBookToCollectionUseCase @Inject constructor(private val repository: ExploreRepository) {
+    suspend operator fun invoke(collectionId: Long, bookId: Long): AppResult<Unit> =
+        repository.addBookToCollection(collectionId, bookId)
+}
+
+class LoadSmartScopesUseCase @Inject constructor(private val repository: ExploreRepository) {
+    suspend operator fun invoke(): AppResult<List<SmartScopeSummary>> = repository.smartScopes()
+}
+
+class LoadBookmarksUseCase @Inject constructor(private val repository: ReadingMarksRepository) {
+    suspend operator fun invoke(bookId: Long): AppResult<List<Bookmark>> = repository.bookmarks(bookId)
+}
+
+class UpdateBookmarkUseCase @Inject constructor(private val repository: ReadingMarksRepository) {
+    suspend operator fun invoke(
+        bookId: Long,
+        bookmarkId: Long,
+        title: String,
+        note: String?,
+    ): AppResult<Unit> = repository.updateBookmark(bookId, bookmarkId, title, note)
+}
+
+class DeleteBookmarkUseCase @Inject constructor(private val repository: ReadingMarksRepository) {
+    suspend operator fun invoke(bookId: Long, bookmarkId: Long): AppResult<Unit> =
+        repository.deleteBookmark(bookId, bookmarkId)
 }
 
 class CreateBookmarkUseCase @Inject constructor(private val repository: ReadingMarksRepository) {

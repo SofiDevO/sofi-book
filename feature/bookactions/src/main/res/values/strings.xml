@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="actions_menu_title">Acciones del libro</string>
+    <string name="actions_read">Leer</string>
+    <string name="actions_details">Detalles del libro</string>
+    <string name="actions_download">Descargar</string>
+    <string name="actions_remove_download">Eliminar descarga</string>
+    <string name="actions_set_status">Establecer estado</string>
+    <string name="actions_organize">Organizar en colección</string>
+    <string name="actions_metadata">Editar metadatos</string>
+    <string name="actions_bookmarks">Marcadores</string>
+    <string name="actions_send_email">Enviar por correo</string>
+    <string name="actions_delete_server">Eliminar del servidor</string>
+    <string name="actions_cancel">Cancelar</string>
+    <string name="actions_save">Guardar</string>
+    <string name="actions_delete">Eliminar</string>
+    <string name="actions_edit">Editar</string>
+    <string name="actions_back">Volver</string>
+
+    <string name="status_unread">No leído</string>
+    <string name="status_want_to_read">Quiero leer</string>
+    <string name="status_reading">Leyendo</string>
+    <string name="status_on_hold">En espera</string>
+    <string name="status_rereading">Releyendo</string>
+    <string name="status_read">Leído</string>
+    <string name="status_skimmed">Hojeado</string>
+    <string name="status_abandoned">Abandonado</string>
+
+    <string name="organize_title">Añadir a colección</string>
+    <string name="organize_empty">Aún no tienes colecciones. Crea una abajo.</string>
+    <string name="organize_new_label">Nueva colección</string>
+    <string name="organize_create">Crear y añadir</string>
+    <string name="organize_member">Añadido</string>
+
+    <string name="metadata_title">Editar metadatos</string>
+    <string name="metadata_title_label">Título</string>
+    <string name="metadata_subtitle_label">Subtítulo</string>
+    <string name="metadata_authors_label">Autores (separados por comas)</string>
+    <string name="metadata_description_label">Sinopsis</string>
+    <string name="metadata_publisher_label">Editorial</string>
+    <string name="metadata_year_label">Año de publicación</string>
+    <string name="metadata_language_label">Idioma</string>
+    <string name="metadata_series_label">Serie</string>
+    <string name="metadata_series_index_label">Número en la serie</string>
+    <string name="metadata_isbn_label">ISBN</string>
+    <string name="metadata_pages_label">Páginas</string>
+    <string name="metadata_genres_label">Géneros (separados por comas)</string>
+    <string name="metadata_tags_label">Etiquetas (separadas por comas)</string>
+
+    <string name="bookmarks_title">Marcadores</string>
+    <string name="bookmarks_empty">Este libro no tiene marcadores.</string>
+    <string name="bookmark_title_label">Título</string>
+    <string name="bookmark_note_label">Nota</string>
+    <string name="bookmark_edit_title">Editar marcador</string>
+
+    <string name="delete_server_title">Eliminar del servidor</string>
+    <string name="delete_server_message">¿Seguro que quieres eliminar «%1$s» de BookOrbit? También se borrará su descarga local.</string>
+</resources>

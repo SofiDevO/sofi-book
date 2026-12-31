@@ -5,14 +5,18 @@ import com.sofi.book.core.common.DispatchersProvider
 import com.sofi.book.core.domain.ExploreRepository
 import com.sofi.book.core.model.AuthorSummary
 import com.sofi.book.core.model.Book
+import com.sofi.book.core.model.BookCollection
 import com.sofi.book.core.model.BrowseCounts
 import com.sofi.book.core.model.BrowseQuery
 import com.sofi.book.core.model.ExploreKind
 import com.sofi.book.core.model.GenreSummary
 import com.sofi.book.core.model.Paged
 import com.sofi.book.core.model.SeriesSummary
+import com.sofi.book.core.model.SmartScopeSummary
 import com.sofi.book.core.network.ApiProvider
 import com.sofi.book.core.network.BooksQueryRequest
+import com.sofi.book.core.network.CollectionBooksRequest
+import com.sofi.book.core.network.CreateCollectionRequest
 import com.sofi.book.core.network.PaginationDto
 import com.sofi.book.core.network.SessionStore
 import javax.inject.Inject
@@ -142,6 +146,16 @@ class ExploreRepositoryImpl @Inject constructor(
                     genreId = id,
                     body = BooksQueryRequest(pagination = PaginationDto(page = page, size = size)),
                 )
+                ExploreKind.COLLECTION -> api.collectionBooks(
+                    collectionId = id,
+                    page = page,
+                    size = size,
+                )
+                ExploreKind.SMART_SCOPE -> api.smartScopeBooks(
+                    smartScopeId = id,
+                    page = page,
+                    size = size,
+                )
             }
             Paged(
                 items = response.items.map { it.toDomain(serverUrl) },
@@ -151,4 +165,45 @@ class ExploreRepositoryImpl @Inject constructor(
             )
         }
     }
+
+    override suspend fun collections(bookId: Long?): AppResult<List<BookCollection>> =
+        withContext(dispatchers.io) {
+            safeCall {
+                apiProvider.api()
+                    .collections(bookId?.toString())
+                    .map { it.toDomain() }
+            }
+        }
+
+    override suspend fun createCollection(
+        name: String,
+        description: String?,
+    ): AppResult<BookCollection> = withContext(dispatchers.io) {
+        safeCall {
+            apiProvider.api()
+                .createCollection(
+                    CreateCollectionRequest(
+                        name = name.trim(),
+                        description = description?.trim()?.ifBlank { null },
+                    ),
+                )
+                .toDomain()
+        }
+    }
+
+    override suspend fun addBookToCollection(collectionId: Long, bookId: Long): AppResult<Unit> =
+        withContext(dispatchers.io) {
+            safeCall {
+                apiProvider.api().addBooksToCollection(
+                    collectionId = collectionId,
+                    body = CollectionBooksRequest(listOf(bookId)),
+                )
+                Unit
+            }
+        }
+
+    override suspend fun smartScopes(): AppResult<List<SmartScopeSummary>> =
+        withContext(dispatchers.io) {
+            safeCall { apiProvider.api().smartScopes().map { it.toDomain() } }
+        }
 }

@@ -53,4 +53,15 @@
     <string name="status_read">Leído</string>
     <string name="status_skimmed">Hojeado</string>
     <string name="status_abandoned">Abandonado</string>
+    <string name="library_offline_empty_title">Sin libros descargados</string>
+    <string name="library_offline_empty_message">Sin conexión solo se muestran los libros que has descargado.</string>
+    <string name="library_more_actions">Más opciones</string>
+    <string name="library_metadata_title">Datos del libro</string>
+    <string name="library_metadata_publisher">Editorial</string>
+    <string name="library_metadata_year">Año</string>
+    <string name="library_metadata_language">Idioma</string>
+    <string name="library_metadata_isbn">ISBN</string>
+    <string name="library_metadata_pages">Páginas</string>
+    <string name="library_metadata_genres">Géneros</string>
+    <string name="library_metadata_tags">Etiquetas</string>
 </resources>

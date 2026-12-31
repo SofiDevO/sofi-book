@@ -1,7 +1,9 @@
 package com.sofi.book.feature.dashboard
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Arrangement
@@ -73,6 +75,8 @@ import com.sofi.book.core.model.DashboardData
 import com.sofi.book.core.model.DashboardShelf
 import com.sofi.book.core.model.Library
 import com.sofi.book.core.model.ReadingStreakSummary
+import com.sofi.book.feature.bookactions.BookActionsHost
+import com.sofi.book.feature.bookactions.BookActionsViewModel
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
@@ -86,9 +90,12 @@ const val HOME_ROUTE = "home"
 fun DashboardScreen(
     onBookClick: (Long) -> Unit,
     onExplore: (String) -> Unit = {},
+    onRead: (bookId: Long, fileId: Long, format: String) -> Unit = { _, _, _ -> },
+    onLibraryClick: (Long) -> Unit = {},
     viewModel: DashboardViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val actions: BookActionsViewModel = hiltViewModel()
 
     // Los textos del servidor (reto mensual, ADN lector…) llegan localizados:
     // se recargan al entrar o al cambiar de idioma (la actividad se recrea).
@@ -112,12 +119,24 @@ fun DashboardScreen(
                 onRefresh = viewModel::refresh,
                 onBookClick = onBookClick,
                 onExplore = onExplore,
+                onBookLongClick = actions::openMenu,
+                onLibraryClick = onLibraryClick,
                 onSetReadingGoal = viewModel::updateReadingGoal,
             )
         }
     }
+
+    BookActionsHost(
+        viewModel = actions,
+        onRead = { book ->
+            book.fileId?.let { fileId -> onRead(book.id, fileId, book.format.name) }
+        },
+        onOpenDetails = { onBookClick(it.id) },
+        onBookChanged = viewModel::refresh,
+    )
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DashboardContent(
     data: DashboardData,
@@ -127,6 +146,8 @@ private fun DashboardContent(
     onRefresh: () -> Unit,
     onBookClick: (Long) -> Unit,
     onExplore: (String) -> Unit,
+    onBookLongClick: (Book) -> Unit,
+    onLibraryClick: (Long) -> Unit,
     onSetReadingGoal: (Int?) -> Unit,
 ) {
     var editingGoal by remember { mutableStateOf(false) }
@@ -163,13 +184,13 @@ private fun DashboardContent(
         }
 
         if (data.libraries.isNotEmpty()) {
-            item { LibrariesStrip(libraries = data.libraries) }
+            item { LibrariesStrip(libraries = data.libraries, onLibraryClick = onLibraryClick) }
         }
 
         if (data.currentlyReading.isNotEmpty()) {
             item {
                 Shelf(title = stringResource(R.string.dashboard_shelf_continue_reading)) {
-                    BookCarousel(books = data.currentlyReading, onBookClick = onBookClick)
+                    BookCarousel(books = data.currentlyReading, onBookClick = onBookClick, onBookLongClick = onBookLongClick)
                 }
             }
         }
@@ -453,17 +474,25 @@ private fun DashboardContent(
                     Text(stringResource(R.string.dashboard_neglected_gems), style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(6.dp))
                     data.neglectedGems.take(4).forEach { gem ->
+                        val gemTitle = gem.title ?: stringResource(R.string.dashboard_book_number, gem.bookId)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { onBookClick(gem.bookId) }
+                                .combinedClickable(
+                                    onClick = { onBookClick(gem.bookId) },
+                                    onLongClick = {
+                                        onBookLongClick(
+                                            Book(id = gem.bookId, title = gemTitle),
+                                        )
+                                    },
+                                )
                                 .padding(vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text("⭐", style = MaterialTheme.typography.bodyMedium)
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                text = gem.title ?: stringResource(R.string.dashboard_book_number, gem.bookId),
+                                text = gemTitle,
                                 style = MaterialTheme.typography.bodyMedium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -485,24 +514,29 @@ private fun DashboardContent(
                 GlassCard {
                     Text(stringResource(R.string.dashboard_long_wait), style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(6.dp))
+                    val waitTitle = wait.title ?: stringResource(R.string.dashboard_book_number, wait.bookId)
+                    val waitBook = Book(
+                        id = wait.bookId,
+                        title = waitTitle,
+                        coverUrl = wait.coverUrl,
+                    )
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onBookClick(wait.bookId) },
+                            .combinedClickable(
+                                onClick = { onBookClick(wait.bookId) },
+                                onLongClick = { onBookLongClick(waitBook) },
+                            ),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         BookCover(
-                            book = Book(
-                                id = wait.bookId,
-                                title = wait.title ?: stringResource(R.string.dashboard_book_number, wait.bookId),
-                                coverUrl = wait.coverUrl,
-                            ),
+                            book = waitBook,
                             modifier = Modifier.size(width = 52.dp, height = 78.dp),
                         )
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = wait.title ?: stringResource(R.string.dashboard_book_number, wait.bookId),
+                                text = waitTitle,
                                 style = MaterialTheme.typography.bodyMedium,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
@@ -529,7 +563,7 @@ private fun DashboardContent(
         items(data.shelves, key = { it.id }) { shelf ->
             if (shelf.books.isNotEmpty()) {
                 Shelf(title = shelfTitle(shelf.type)) {
-                    BookCarousel(books = shelf.books, onBookClick = onBookClick)
+                    BookCarousel(books = shelf.books, onBookClick = onBookClick, onBookLongClick = onBookLongClick)
                 }
             }
         }
@@ -630,13 +664,14 @@ private fun CounterTile(
 }
 
 @Composable
-private fun LibrariesStrip(libraries: List<Library>) {
+private fun LibrariesStrip(libraries: List<Library>, onLibraryClick: (Long) -> Unit) {
     Column {
         SectionHeader(title = stringResource(R.string.dashboard_libraries))
         Spacer(Modifier.height(8.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(libraries, key = { it.id }) { library ->
                 Surface(
+                    onClick = { onLibraryClick(library.id) },
                     shape = RoundedCornerShape(50),
                     color = MaterialTheme.colorScheme.surfaceVariant,
                 ) {
@@ -662,17 +697,30 @@ private fun Shelf(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun BookCarousel(books: List<Book>, onBookClick: (Long) -> Unit) {
+private fun BookCarousel(
+    books: List<Book>,
+    onBookClick: (Long) -> Unit,
+    onBookLongClick: (Book) -> Unit,
+) {
     LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         items(books, key = { it.id }) { book ->
-            BookTile(book = book, onClick = { onBookClick(book.id) })
+            BookTile(
+                book = book,
+                onClick = { onBookClick(book.id) },
+                onLongClick = { onBookLongClick(book) },
+            )
         }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun BookTile(book: Book, onClick: () -> Unit) {
-    Column(modifier = Modifier.width(104.dp).clickable(onClick = onClick)) {
+private fun BookTile(book: Book, onClick: () -> Unit, onLongClick: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .width(104.dp)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+    ) {
         BookCover(
             book = book,
             modifier = Modifier

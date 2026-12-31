@@ -24,13 +24,22 @@ logros, marcadores y subrayados sincronizados con el servidor.
   dedo en vivo) y deslizamiento animado en cómics. Se puede activar o
   desactivar en los ajustes de lectura.
 - **Caffeine**: mantiene la pantalla encendida solo mientras está activo.
-- **Marcadores** y **subrayados** guardados en BookOrbit.
+- **Marcadores** y **subrayados** guardados en BookOrbit; los marcadores se pueden listar, editar (título y nota) y borrar desde la ficha.
 
 ### Biblioteca y sincronización
-- Inicia sesión contra tu servidor BookOrbit y explora por autores, series y
-  géneros.
-- **Descargas offline**: los libros descargados se leen sin conexión y el
-  progreso se sincroniza al recuperar la conexión.
+- Inicia sesión contra tu servidor BookOrbit y explora por autores, series,
+  revistas, géneros, colecciones y alcances inteligentes.
+- **Descargas offline**: los libros descargados se leen sin conexión, con su
+  ficha y sinopsis guardadas; sin conexión la biblioteca oculta los libros no
+  descargados. El progreso se sincroniza al recuperar la conexión.
+- **Edición de metadatos** desde la ficha: título, subtítulo, autores,
+  sinopsis, editorial, año, idioma, serie, ISBN, páginas, géneros y etiquetas.
+- **Colecciones y alcances inteligentes** en Explorar, con creación de
+  colecciones y organización de libros.
+- **Menú de pulsación larga** en todos los libros (Inicio, Biblioteca,
+  Explorar y Descargas) y menú de tres puntos en el detalle: leer, detalles,
+  descarga, estado, organizar, metadatos, marcadores, enviar por correo y
+  eliminar del servidor.
 - Progreso de lectura unificado entre servidor y dispositivo (gana la posición
   más reciente), sesiones de lectura y estadísticas.
 
@@ -64,7 +73,7 @@ logros, marcadores y subrayados sincronizados con el servidor.
 |---|---|
 | Nombre | sofi-book |
 | Paquete | `com.sofi.book` |
-| Versión | 1.0.4 |
+| Versión | 1.3.0 |
 | Plataforma | Android 8.0 (API 26) o superior |
 | SDK objetivo | API 35 |
 | Lenguaje | Kotlin |

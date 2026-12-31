@@ -131,7 +131,9 @@ enum class ExploreKind(val routeKey: String) {
     AUTHOR("author"),
     SERIES("series"),
     MAGAZINE("magazine"),
-    GENRE("genre");
+    GENRE("genre"),
+    COLLECTION("collection"),
+    SMART_SCOPE("smart_scope");
 
     companion object {
         fun fromKey(key: String?): ExploreKind =
@@ -168,10 +170,69 @@ data class Book(
     val lastReadAt: String? = null,
     val addedAt: String? = null,
     val downloaded: Boolean = false,
+    val publisher: String? = null,
+    val publishedYear: Int? = null,
+    val language: String? = null,
+    val isbn10: String? = null,
+    val isbn13: String? = null,
+    val pageCount: Int? = null,
+    val genres: List<String> = emptyList(),
+    val tags: List<String> = emptyList(),
 ) {
     val readable: Boolean get() = fileId != null && format.isReadable
     val authorLine: String get() = authors.joinToString(", ")
+    val isbn: String? get() = isbn13?.takeIf { it.isNotBlank() } ?: isbn10?.takeIf { it.isNotBlank() }
 }
+
+/** Datos editables de la ficha de un libro (`PATCH /books/{id}/metadata`). */
+data class BookMetadataUpdate(
+    val title: String,
+    val subtitle: String? = null,
+    val authors: List<String> = emptyList(),
+    val description: String? = null,
+    val publisher: String? = null,
+    val publishedYear: Int? = null,
+    val language: String? = null,
+    val seriesName: String? = null,
+    val seriesIndex: String? = null,
+    val isbn: String? = null,
+    val pageCount: Int? = null,
+    val genres: List<String> = emptyList(),
+    val tags: List<String> = emptyList(),
+)
+
+/** Marcador de posición guardado en BookOrbit. */
+data class Bookmark(
+    val id: Long,
+    val bookId: Long = 0L,
+    val cfi: String? = null,
+    val title: String = "",
+    val note: String? = null,
+    val bookFileId: Long? = null,
+    val pageIndex: Int? = null,
+    val createdAt: String? = null,
+    val updatedAt: String? = null,
+)
+
+/** Colección manual de libros del usuario en BookOrbit. */
+data class BookCollection(
+    val id: Long,
+    val name: String,
+    val icon: String? = null,
+    val description: String? = null,
+    val bookCount: Int = 0,
+    val memberCount: Int? = null,
+    val isPublic: Boolean = false,
+)
+
+/** Alcance inteligente (filtro guardado) de BookOrbit. */
+data class SmartScopeSummary(
+    val id: Long,
+    val name: String,
+    val icon: String? = null,
+    val bookCount: Int = 0,
+    val isPublic: Boolean = false,
+)
 
 data class BookFile(
     val id: Long,

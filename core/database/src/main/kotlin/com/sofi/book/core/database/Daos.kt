@@ -45,6 +45,15 @@ interface BookDao {
     @Query("UPDATE books SET lastReadAt = :lastReadAt WHERE id = :bookId")
     suspend fun markRead(bookId: Long, lastReadAt: String)
 
+    @Query("UPDATE books SET rating = :rating WHERE id = :bookId")
+    suspend fun updateRating(bookId: Long, rating: Double?)
+
+    @Query("UPDATE books SET readStatus = :readStatus WHERE id = :bookId")
+    suspend fun updateReadStatus(bookId: Long, readStatus: String?)
+
+    @Query("DELETE FROM books WHERE id = :bookId")
+    suspend fun deleteById(bookId: Long)
+
     @Query("DELETE FROM books WHERE libraryId = :libraryId")
     suspend fun deleteByLibrary(libraryId: Long)
 }
@@ -59,6 +68,9 @@ interface BookFileDao {
 
     @Upsert
     suspend fun upsertAll(files: List<BookFileEntity>)
+
+    @Query("DELETE FROM book_files WHERE bookId = :bookId")
+    suspend fun deleteByBook(bookId: Long)
 }
 
 @Dao
@@ -131,6 +143,9 @@ interface DownloadDao {
 
     @Query("DELETE FROM downloads WHERE fileId = :fileId")
     suspend fun delete(fileId: Long)
+
+    @Query("DELETE FROM downloads WHERE bookId = :bookId")
+    suspend fun deleteByBook(bookId: Long)
 }
 
 @Dao

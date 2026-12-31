@@ -5,7 +5,10 @@ import com.sofi.book.core.model.AppAppearance
 import com.sofi.book.core.model.Achievement
 import com.sofi.book.core.model.AuthorSummary
 import com.sofi.book.core.model.Book
+import com.sofi.book.core.model.BookCollection
 import com.sofi.book.core.model.BookDetail
+import com.sofi.book.core.model.BookMetadataUpdate
+import com.sofi.book.core.model.Bookmark
 import com.sofi.book.core.model.BrowseCounts
 import com.sofi.book.core.model.BrowseQuery
 import com.sofi.book.core.model.DashboardData
@@ -19,6 +22,7 @@ import com.sofi.book.core.model.ReaderSettings
 import com.sofi.book.core.model.ReadingProgress
 import com.sofi.book.core.model.ReadingSession
 import com.sofi.book.core.model.SeriesSummary
+import com.sofi.book.core.model.SmartScopeSummary
 import com.sofi.book.core.model.ThemeMode
 import com.sofi.book.core.model.User
 import com.sofi.book.core.model.UserStats
@@ -56,6 +60,15 @@ interface BookRepository {
 
     /** Recomendaciones simples: mismo autor (o mismo estante) dentro de la biblioteca. */
     suspend fun similarBooks(book: Book, limit: Int = 12): AppResult<List<Book>>
+
+    /** Edita los metadatos bibliográficos del libro en BookOrbit. */
+    suspend fun updateMetadata(bookId: Long, update: BookMetadataUpdate): AppResult<Unit>
+
+    /** Elimina el libro del servidor. */
+    suspend fun deleteFromServer(bookId: Long): AppResult<Unit>
+
+    /** Envía el libro por correo usando el destinatario rápido configurado. */
+    suspend fun sendByEmail(bookId: Long): AppResult<Unit>
 }
 
 interface DownloadRepository {
@@ -108,6 +121,15 @@ interface ExploreRepository {
         page: Int = 0,
         size: Int = 100,
     ): AppResult<Paged<Book>>
+
+    /** Colecciones del usuario; si se pasa [bookId], incluye `memberCount`. */
+    suspend fun collections(bookId: Long? = null): AppResult<List<BookCollection>>
+
+    suspend fun createCollection(name: String, description: String? = null): AppResult<BookCollection>
+
+    suspend fun addBookToCollection(collectionId: Long, bookId: Long): AppResult<Unit>
+
+    suspend fun smartScopes(): AppResult<List<SmartScopeSummary>>
 }
 
 /**
@@ -117,12 +139,23 @@ interface ExploreRepository {
  * lector Readium serializa ahí su locator (href, progreso, posición).
  */
 interface ReadingMarksRepository {
+    suspend fun bookmarks(bookId: Long): AppResult<List<Bookmark>>
+
     suspend fun createBookmark(
         bookId: Long,
         fileId: Long,
         locator: String,
         title: String,
     ): AppResult<Unit>
+
+    suspend fun updateBookmark(
+        bookId: Long,
+        bookmarkId: Long,
+        title: String,
+        note: String?,
+    ): AppResult<Unit>
+
+    suspend fun deleteBookmark(bookId: Long, bookmarkId: Long): AppResult<Unit>
 
     suspend fun createHighlight(
         bookId: Long,

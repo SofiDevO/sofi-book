@@ -33,6 +33,7 @@ dependencies {
     implementation(project(":core:model"))
     implementation(project(":core:common"))
     implementation(project(":core:designsystem"))
+    implementation(project(":feature:bookactions"))
     implementation(project(":reader:api"))
 
     implementation(platform(libs.compose.bom))

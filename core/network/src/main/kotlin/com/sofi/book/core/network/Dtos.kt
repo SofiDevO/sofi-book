@@ -130,8 +130,22 @@ data class BookDto(
     val coverUrl: String? = null,
     /** Calificación personal del usuario (pasos de 0,5) y estado de lectura. */
     val rating: Double? = null,
+    /** v3.11+: media estrella exacta; `rating` viene redondeado. */
+    val ratingExact: Double? = null,
     @Serializable(with = UserReadStatusSerializer::class)
     val readStatus: ReadStatus? = null,
+    // Metadatos bibliográficos de la ficha (`GET /books/{id}`).
+    val publisher: String? = null,
+    val publishedYear: Int? = null,
+    val publishedDate: String? = null,
+    val language: String? = null,
+    val isbn10: String? = null,
+    val isbn13: String? = null,
+    val pageCount: Int? = null,
+    @Serializable(with = StringListSerializer::class)
+    val genres: List<String> = emptyList(),
+    @Serializable(with = StringListSerializer::class)
+    val tags: List<String> = emptyList(),
 )
 
 /**
@@ -755,6 +769,55 @@ data class CreateBookmarkRequest(
     val bookFileId: Long? = null,
     val cfi: String,
     val title: String,
+)
+
+@Serializable
+data class UpdateBookmarkRequest(
+    val title: String? = null,
+    val note: String? = null,
+)
+
+@Serializable
+data class DeleteBooksRequest(val bookIds: List<Long>)
+
+@Serializable
+data class CollectionDto(
+    val id: Long,
+    val name: String = "",
+    val icon: String? = null,
+    val description: String? = null,
+    val isPublic: Boolean = false,
+    val isOwner: Boolean = true,
+    val bookCount: Int = 0,
+    val memberCount: Int? = null,
+    val displayOrder: Int = 0,
+    val createdAt: String? = null,
+    val updatedAt: String? = null,
+)
+
+@Serializable
+data class CreateCollectionRequest(
+    val name: String,
+    val icon: String = "FolderOpen",
+    val description: String? = null,
+    val isPublic: Boolean = false,
+)
+
+@Serializable
+data class CollectionBooksRequest(val bookIds: List<Long>)
+
+@Serializable
+data class SmartScopeDto(
+    val id: Long,
+    val name: String = "",
+    val icon: String? = null,
+    val bookCount: Int? = null,
+    val workCount: Int? = null,
+    val isPublic: Boolean = false,
+    val isOwner: Boolean = true,
+    val displayOrder: Int = 0,
+    val createdAt: String? = null,
+    val updatedAt: String? = null,
 )
 
 @Serializable
